@@ -257,8 +257,8 @@ void memory_stage(CPU *cpu)
             break;
         case 9:
             cpu->valM = read_mem(cpu, cpu->reg[4], 8);
-            if (cpu->stat != AOK) return;
             cpu->reg[4] += 8;
+            if (cpu->stat != AOK) return;
             break;
         /*----- len == 2 -----*/
         case 2:
@@ -271,8 +271,8 @@ void memory_stage(CPU *cpu)
             break;
         case 11:
             cpu->valM = read_mem(cpu, cpu->reg[4], 8);
-            if (cpu->stat != AOK) return;
             cpu->reg[4] += 8;
+            if (cpu->stat != AOK) return;
             break;
         /*----- len == 9 -----*/
         case 7:
