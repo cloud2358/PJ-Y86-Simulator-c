@@ -44,7 +44,7 @@ void fetch(CPU *cpu)
             if (cpu->stat != AOK) return;
             cpu->rA = (int)(byte1 >> 4);
             cpu->rB = (int)(byte1 & 15);
-            imm = read_mem(cpu, cpu->pc + 1, 8);
+            imm = read_mem(cpu, cpu->pc + 2, 8);
             if (cpu->stat != AOK) return;
             cpu->valC = imm;
             cpu->valP = cpu->pc + 10;
@@ -103,7 +103,7 @@ void execute(CPU *cpu)
         case 2:
             if (check_cond(cpu, cpu->ifun)) cpu->reg[cpu->rB] = cpu->valA;
             break;
-        case 6:
+        case 6: {
             int sA, sB, sE;
             switch (cpu->ifun) {
                 case 0:
@@ -113,7 +113,7 @@ void execute(CPU *cpu)
                     sB = cpu->valB >> 63;
                     sE = cpu->valE >> 63;
                     cpu->zf = cpu->valE ? 0 : 1;
-                    cpu->sf = (sE >> 63) ? 1 : 0;
+                    cpu->sf = sE ? 1 : 0;
                     cpu->of = (sA == sB && sE != sA);
                     break;
                 case 1:
@@ -123,7 +123,7 @@ void execute(CPU *cpu)
                     sB = cpu->valB >> 63;
                     sE = cpu->valE >> 63;
                     cpu->zf = cpu->valE ? 0 : 1;
-                    cpu->sf = (sE >> 63) ? 1 : 0;
+                    cpu->sf = sE ? 1 : 0;
                     cpu->of = (sA != sB && sE == sA);
                     break;
                 case 2:
@@ -133,7 +133,7 @@ void execute(CPU *cpu)
                     sB = cpu->valB >> 63;
                     sE = cpu->valE >> 63;
                     cpu->zf = cpu->valE ? 0 : 1;
-                    cpu->sf = (sE >> 63) ? 1 : 0;
+                    cpu->sf = sE ? 1 : 0;
                     cpu->of = 0;
                     break;
                 case 3:
@@ -143,11 +143,12 @@ void execute(CPU *cpu)
                     sB = cpu->valB >> 63;
                     sE = cpu->valE >> 63;
                     cpu->zf = cpu->valE ? 0 : 1;
-                    cpu->sf = (sE >> 63) ? 1 : 0;
+                    cpu->sf = sE ? 1 : 0;
                     cpu->of = 0;
                     break;
             }
             break;
+        }
         case 10:
         case 11:
             break;
