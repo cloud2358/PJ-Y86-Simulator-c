@@ -12,43 +12,121 @@ void fetch(CPU *cpu)
        完成实现后删除下面的占位状态。 */
     uint64_t byte1;
     uint64_t imm;
+    #define check_ifun(ifun, valid) if (ifun > valid) { cpu->stat = INS; return; } 
+    #define check_rnone(r, rnone) if (rnone != (r == 15)) { cpu->stat = INS; return; }
     switch (cpu->icode) {
+        /*----- len == 1 -----*/
         case 0:
+            check_ifun(cpu->ifun, 0);
             cpu->stat = HLT;
             break;
         case 1:
-        case 9:
+            check_ifun(cpu->ifun, 0);
             cpu->valP = cpu->pc + 1;
             break;
+        case 9:
+            check_ifun(cpu->ifun, 0);
+            cpu->valP = cpu->pc + 1;
+            break;
+        /*----- len == 2 -----*/
         case 2:
-        case 6:
-        case 10:
-        case 11:
+            check_ifun(cpu->ifun, 6);
             byte1 = read_mem(cpu, cpu->pc + 1, 1);
             if (cpu->stat != AOK) return;
             cpu->rA = (int)(byte1 >> 4);
+            check_rnone(cpu->rA, 0);
             cpu->rB = (int)(byte1 & 15);
+            check_rnone(cpu->rB, 0);
             cpu->valP = cpu->pc + 2;
             break;
+        case 6:
+            check_ifun(cpu->ifun, 3);
+            byte1 = read_mem(cpu, cpu->pc + 1, 1);
+            if (cpu->stat != AOK) return;
+            cpu->rA = (int)(byte1 >> 4);
+            check_rnone(cpu->rA, 0);
+            cpu->rB = (int)(byte1 & 15);
+            check_rnone(cpu->rB, 0);
+            cpu->valP = cpu->pc + 2;
+            break;
+        case 10:
+            check_ifun(cpu->ifun, 0);
+            byte1 = read_mem(cpu, cpu->pc + 1, 1);
+            if (cpu->stat != AOK) return;
+            cpu->rA = (int)(byte1 >> 4);
+            check_rnone(cpu->rA, 0);
+            cpu->rB = (int)(byte1 & 15);
+            check_rnone(cpu->rB, 1);
+            cpu->valP = cpu->pc + 2;
+            break;
+        case 11:
+            check_ifun(cpu->ifun, 0);
+            byte1 = read_mem(cpu, cpu->pc + 1, 1);
+            if (cpu->stat != AOK) return;
+            cpu->rA = (int)(byte1 >> 4);
+            check_rnone(cpu->rA, 0);
+            cpu->rB = (int)(byte1 & 15);
+            check_rnone(cpu->rB, 1);
+            cpu->valP = cpu->pc + 2;
+            break;
+        /*----- len == 9 -----*/
         case 7:
-        case 8:
+            check_ifun(cpu->ifun, 6);
             imm = read_mem(cpu, cpu->pc + 1, 8);
             if (cpu->stat != AOK) return;
             cpu->valC = imm;
             cpu->valP = cpu->pc + 9;
             break;
+        case 8:
+            check_ifun(cpu->ifun, 0);
+            imm = read_mem(cpu, cpu->pc + 1, 8);
+            if (cpu->stat != AOK) return;
+            cpu->valC = imm;
+            cpu->valP = cpu->pc + 9;
+            break;
+        /*----- len == 10 -----*/
         case 3:
-        case 4:
-        case 5:
+            check_ifun(cpu->ifun, 0);
             byte1 = read_mem(cpu, cpu->pc + 1, 1);
             if (cpu->stat != AOK) return;
             cpu->rA = (int)(byte1 >> 4);
+            check_rnone(cpu->rA, 1);
             cpu->rB = (int)(byte1 & 15);
+            check_rnone(cpu->rB, 0);
             imm = read_mem(cpu, cpu->pc + 2, 8);
             if (cpu->stat != AOK) return;
             cpu->valC = imm;
             cpu->valP = cpu->pc + 10;
             break;
+        case 4:
+            check_ifun(cpu->ifun, 0);
+            byte1 = read_mem(cpu, cpu->pc + 1, 1);
+            if (cpu->stat != AOK) return;
+            cpu->rA = (int)(byte1 >> 4);
+            check_rnone(cpu->rA, 0);
+            cpu->rB = (int)(byte1 & 15);
+            check_rnone(cpu->rB, 0);
+            imm = read_mem(cpu, cpu->pc + 2, 8);
+            if (cpu->stat != AOK) return;
+            cpu->valC = imm;
+            cpu->valP = cpu->pc + 10;
+            break;
+        case 5:
+            check_ifun(cpu->ifun, 0);
+            byte1 = read_mem(cpu, cpu->pc + 1, 1);
+            if (cpu->stat != AOK) return;
+            cpu->rA = (int)(byte1 >> 4);
+            check_rnone(cpu->rA, 0);
+            cpu->rB = (int)(byte1 & 15);
+            check_rnone(cpu->rB, 0);
+            imm = read_mem(cpu, cpu->pc + 2, 8);
+            if (cpu->stat != AOK) return;
+            cpu->valC = imm;
+            cpu->valP = cpu->pc + 10;
+            break;
+        default:
+            cpu->stat = INS;
+            return;
     }
 }
 
