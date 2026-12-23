@@ -44,6 +44,7 @@ void execute(CPU *cpu)
     /* TODO: 选择 ALU 操作数并计算 valE。OPq 更新 ZF、SF、OF。
        条件传送和跳转使用 check_cond 计算 cnd。使用无符号运算实现 64 位回绕。 */
     const Instruction *inst = &instructions[cpu->icode];
+    cpu->cnd = check_cond(cpu, cpu->ifun);
     if (inst->execute) inst->execute(cpu);
 }
 
