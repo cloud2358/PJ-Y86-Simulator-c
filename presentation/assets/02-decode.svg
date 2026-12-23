@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="835" height="614" viewBox="0 0 835 614" role="img" aria-labelledby="name description">
+<title id="name">Y86-64 SEQ · Decode</title>
+<desc id="description">寄存器文件和 Write Back 图中的是同一组寄存器。这里只画组合读口。selSrcA 为寄存器传送、rmmovq、OPq、pushq 选 rA，为 popq、ret 选 RRSP。selSrcB 为 OPq、rmmovq、mrmovq 选 rB，为栈操作、call、ret 选 RRSP。其他情况选 RNONE。 黑色实线为数据和寄存器编号，虚线为控制或状态信号。同名端点共享信号。sel 函数表示组合选择逻辑，未指定编码。三角形时钟端在上升沿触发。</desc>
+<metadata>Reference: Bryant &amp; O’Hallaron, CS:APP 3e, §4.3, seq-std.hcl (https://csapp.cs.cmu.edu/3e/waside/waside-hcl.pdf#page=6). Original schematic. Selector names are diagram notation.</metadata>
+<rect width="835" height="614" fill="#fff"/>
+<g fill="#111111" font-family="Consolas, DejaVu Sans Mono, Liberation Mono, monospace" font-size="27" stroke-linejoin="miter">
+<g id="srcA-mux">
+<polygon points="174,94 282,118 282,266 174,290" fill="#fff" stroke="#111111" stroke-width="3"/>
+<text x="228" y="201" text-anchor="middle" font-size="30" font-weight="700">MUX</text>
+<text x="102" y="138" text-anchor="end" font-size="27" font-weight="400">rA</text>
+<g id="srcA-mux-in0">
+<path d="M115 130 L164 130" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="174,130 162,124 162,136"/>
+</g>
+<text x="102" y="200" text-anchor="end" font-size="27" font-weight="400">RRSP</text>
+<g id="srcA-mux-in1">
+<path d="M115 192 L164 192" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="174,192 162,186 162,198"/>
+</g>
+<text x="102" y="262" text-anchor="end" font-size="27" font-weight="400">RNONE</text>
+<g id="srcA-mux-in2">
+<path d="M115 254 L164 254" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="174,254 162,248 162,260"/>
+</g>
+<text x="228" y="43" text-anchor="middle" font-size="25" font-weight="400">selSrcA(icode)</text>
+<g id="srcA-mux-select">
+<path d="M228 56 L228 97" stroke="#111111" fill="none" stroke-width="2.6" stroke-dasharray="9 6"/>
+<polygon points="228,106 234,95 222,95"/>
+</g>
+</g>
+<g id="srcB-mux">
+<polygon points="174,324 282,348 282,496 174,520" fill="#fff" stroke="#111111" stroke-width="3"/>
+<text x="228" y="431" text-anchor="middle" font-size="30" font-weight="700">MUX</text>
+<text x="102" y="368" text-anchor="end" font-size="27" font-weight="400">rB</text>
+<g id="srcB-mux-in0">
+<path d="M115 360 L164 360" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="174,360 162,354 162,366"/>
+</g>
+<text x="102" y="430" text-anchor="end" font-size="27" font-weight="400">RRSP</text>
+<g id="srcB-mux-in1">
+<path d="M115 422 L164 422" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="174,422 162,416 162,428"/>
+</g>
+<text x="102" y="492" text-anchor="end" font-size="27" font-weight="400">RNONE</text>
+<g id="srcB-mux-in2">
+<path d="M115 484 L164 484" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="174,484 162,478 162,490"/>
+</g>
+<text x="228" y="587" text-anchor="middle" font-size="25" font-weight="400">selSrcB(icode)</text>
+<g id="srcB-mux-select">
+<path d="M228 558 L228 517" stroke="#111111" fill="none" stroke-width="2.6" stroke-dasharray="9 6"/>
+<polygon points="228,508 222,519 234,519"/>
+</g>
+</g>
+<g id="register-file">
+<rect x="468" y="111" width="207" height="392" fill="#fff" stroke="#111111" stroke-width="3"/>
+<text x="571.5" y="297" text-anchor="middle" font-size="31" font-weight="700">Register</text>
+<text x="571.5" y="335" text-anchor="middle" font-size="31" font-weight="700">file</text>
+</g>
+<g id="srcA">
+<path d="M282 192 L458 192" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="468,192 456,186 456,198"/>
+</g>
+<text x="375" y="174" text-anchor="middle" font-size="28" font-weight="700">srcA</text>
+<text x="571" y="200" text-anchor="middle" font-size="26" font-weight="400">Read A</text>
+<g id="valA">
+<path d="M675 192 L798 192" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="808,192 796,186 796,198"/>
+</g>
+<text x="741.5" y="174" text-anchor="middle" font-size="28" font-weight="700">valA</text>
+<g id="srcB">
+<path d="M282 422 L458 422" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="468,422 456,416 456,428"/>
+</g>
+<text x="375" y="404" text-anchor="middle" font-size="28" font-weight="700">srcB</text>
+<text x="571" y="430" text-anchor="middle" font-size="26" font-weight="400">Read B</text>
+<g id="valB">
+<path d="M675 422 L798 422" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="808,422 796,416 796,428"/>
+</g>
+<text x="741.5" y="404" text-anchor="middle" font-size="28" font-weight="700">valB</text>
+</g>
+</svg>

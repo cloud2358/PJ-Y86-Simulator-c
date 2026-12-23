@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2570" height="1510" viewBox="0 0 2570 1510" role="img" aria-labelledby="title">
+<title id="title">Y86-64 · 六阶段数据依赖</title>
+<defs>
+<marker id="arrow0" orient="auto" markerUnits="userSpaceOnUse" markerWidth="26" markerHeight="24" refX="26" refY="12"><path d="M0 0L26 12L0 24Z" fill="#215da3"/></marker>
+<marker id="arrow1" orient="auto" markerUnits="userSpaceOnUse" markerWidth="26" markerHeight="24" refX="26" refY="12"><path d="M0 0L26 12L0 24Z" fill="#00766c"/></marker>
+<marker id="arrow2" orient="auto" markerUnits="userSpaceOnUse" markerWidth="26" markerHeight="24" refX="26" refY="12"><path d="M0 0L26 12L0 24Z" fill="#5049a4"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="white"/>
+<g fill="none" stroke-width="7" stroke-linejoin="round">
+<path data-from="Update PC" data-to="Fetch" data-vars="pc" d="M2410 737 C2410 229 2308 89 1790 89 L780 89 C262 89 160 229 160 737" stroke="#00766c" marker-end="url(#arrow1)"><title>Update PC → Fetch · pc</title></path>
+<path data-from="Fetch" data-to="Update PC" data-vars="valP" d="M316 737 C316 363 491 211 887 211 L1637 211 C2079 211 2254 363 2254 737" stroke="#5049a4" marker-end="url(#arrow2)"><title>Fetch → Update PC · valP</title></path>
+<path data-from="Fetch" data-to="Memory" data-vars="valP" d="M1637 211 L1637 737" stroke="#5049a4" marker-end="url(#arrow2)"><title>Fetch → Memory · valP</title></path>
+<path data-from="Fetch" data-to="Update PC" data-vars="valC" d="M316 889 C316 1263 491 1415 887 1415 L1683 1415 C2079 1415 2254 1263 2254 889" stroke="#5049a4" marker-end="url(#arrow2)"><title>Fetch → Update PC · valC</title></path>
+<path data-from="Fetch" data-to="Decode" data-vars="rA, rB" d="M444 763 C530 696 590 419 725 419 L757 419" stroke="#215da3" marker-end="url(#arrow0)"><title>Fetch → Decode · rA, rB</title></path>
+<path data-from="Fetch" data-to="Execute" data-vars="valC" d="M444 813 L757 813" stroke="#5049a4" marker-end="url(#arrow2)"><title>Fetch → Execute · valC</title></path>
+<path data-from="Fetch" data-to="Write Back" data-vars="rA, rB" d="M444 863 C530 930 590 1207 725 1207 L757 1207" stroke="#215da3" marker-end="url(#arrow0)"><title>Fetch → Write Back · rA, rB</title></path>
+<path data-from="Decode" data-to="Execute" data-vars="valA, valB" d="M946 495 L946 737" stroke="#215da3" marker-end="url(#arrow0)"><title>Decode → Execute · valA, valB</title></path>
+<path data-from="Decode" data-to="Memory" data-vars="valA" d="M1135 419 L1167 419 C1302 419 1362 696 1448 763" stroke="#215da3" marker-end="url(#arrow0)"><title>Decode → Memory · valA</title></path>
+<path data-from="Execute" data-to="Memory" data-vars="valE" d="M1135 813 L1448 813" stroke="#215da3" marker-end="url(#arrow0)"><title>Execute → Memory · valE</title></path>
+<path data-from="Execute" data-to="Write Back" data-vars="valE" d="M946 889 L946 1131" stroke="#215da3" marker-end="url(#arrow0)"><title>Execute → Write Back · valE</title></path>
+<path data-from="Memory" data-to="Write Back" data-vars="valM" d="M1448 863 C1362 930 1302 1207 1167 1207 L1135 1207" stroke="#215da3" marker-end="url(#arrow0)"><title>Memory → Write Back · valM</title></path>
+<path data-from="Memory" data-to="Update PC" data-vars="valM" d="M1826 813 L2126 813" stroke="#215da3" marker-end="url(#arrow0)"><title>Memory → Update PC · valM</title></path>
+</g>
+<circle cx="1637" cy="211" r="11" fill="#5049a4"/>
+<g text-anchor="middle" font-family="'Segoe UI',Arial,sans-serif" font-weight="700" font-size="53" fill="#102f4b">
+<g id="Fetch"><rect x="66" y="737" width="378" height="152" rx="24" fill="#eff5fa" stroke="#102f4b" stroke-width="4"/><text x="255" y="831">Fetch</text></g>
+<g id="Decode"><rect x="757" y="343" width="378" height="152" rx="24" fill="#eff5fa" stroke="#102f4b" stroke-width="4"/><text x="946" y="437">Decode</text></g>
+<g id="Execute"><rect x="757" y="737" width="378" height="152" rx="24" fill="#eff5fa" stroke="#102f4b" stroke-width="4"/><text x="946" y="831">Execute</text></g>
+<g id="Memory"><rect x="1448" y="737" width="378" height="152" rx="24" fill="#eff5fa" stroke="#102f4b" stroke-width="4"/><text x="1637" y="831">Memory</text></g>
+<g id="Write-Back"><rect x="757" y="1131" width="378" height="152" rx="24" fill="#eff5fa" stroke="#102f4b" stroke-width="4"/><text x="946" y="1225">Write Back</text></g>
+<g id="Update-PC"><rect x="2126" y="737" width="378" height="152" rx="24" fill="#eff5fa" stroke="#102f4b" stroke-width="4"/><text x="2315" y="831">Update PC</text></g>
+</g>
+<g text-anchor="middle" font-family="Consolas,'Liberation Mono',monospace" font-weight="700" font-size="43">
+<text x="1285" y="58" fill="#00766c">pc</text>
+<text x="667" y="183" fill="#5049a4">valP</text>
+<text x="1718" y="488" fill="#5049a4">valP</text>
+<text x="1903" y="183" fill="#5049a4">valP</text>
+<text x="667" y="1471" fill="#5049a4">valC</text>
+<text x="1903" y="1471" fill="#5049a4">valC</text>
+<text x="489" y="520" fill="#215da3">rA, rB</text>
+<text x="600" y="787" fill="#5049a4">valC</text>
+<text x="489" y="1134" fill="#215da3">rA, rB</text>
+<text x="1099" y="631" fill="#215da3">valA, valB</text>
+<text x="1390" y="520" fill="#215da3">valA</text>
+<text x="1292" y="787" fill="#215da3">valE</text>
+<text x="1030" y="1024" fill="#215da3">valE</text>
+<text x="1390" y="1134" fill="#215da3">valM</text>
+<text x="1976" y="787" fill="#215da3">valM</text>
+</g>
+</svg>

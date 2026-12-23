@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1228" height="740" viewBox="0 0 1228 740" role="img" aria-labelledby="name description">
+<title id="name">Y86-64 SEQ · Fetch</title>
+<desc id="description">B0 为首字节，B1…B9 为余下九个字节。imem_error 时在拆分之前选择 0x10，与 HCL 分别选择 INOP、FNONE 等价。Split 拆出高四位 icode 和低四位 ifun。Valid 检查 icode。Align 由 need_regids 选择寄存器字节以及 valC 的起点。valP = pc + 1 + need_regids + 8 × need_valC。 黑色实线为数据和寄存器编号，虚线为控制或状态信号。同名端点共享信号。sel 函数表示组合选择逻辑，未指定编码。三角形时钟端在上升沿触发。</desc>
+<metadata>Reference: Bryant &amp; O’Hallaron, CS:APP 3e, §4.3, seq-std.hcl (https://csapp.cs.cmu.edu/3e/waside/waside-hcl.pdf#page=6). Original schematic. Selector names are diagram notation.</metadata>
+<rect width="1228" height="740" fill="#fff"/>
+<g fill="#111111" font-family="Consolas, DejaVu Sans Mono, Liberation Mono, monospace" font-size="27" stroke-linejoin="miter">
+<g id="instruction-memory">
+<rect x="145" y="111" width="226" height="343" fill="#fff" stroke="#111111" stroke-width="3"/>
+<text x="258" y="273" text-anchor="middle" font-size="30" font-weight="700">Instruction</text>
+<text x="258" y="310" text-anchor="middle" font-size="30" font-weight="700">memory</text>
+</g>
+<g id="pc">
+<path d="M74 194 L135 194" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="145,194 133,188 133,200"/>
+</g>
+<text x="58" y="202" text-anchor="end" font-size="28" font-weight="400">pc</text>
+<g id="pc-to-increment">
+<path d="M105 194 L105 601 L724 601" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="734,601 722,595 722,607"/>
+</g>
+<circle cx="105" cy="194" r="5.2"/>
+<text x="159" y="585" text-anchor="middle" font-size="27" font-weight="700">pc</text>
+<g id="byte0-mux">
+<polygon points="529,119 637,143 637,245 529,269" fill="#fff" stroke="#111111" stroke-width="3"/>
+<text x="583" y="203" text-anchor="middle" font-size="30" font-weight="700">MUX</text>
+<text x="464" y="234" text-anchor="end" font-size="27" font-weight="400">0x10</text>
+<g id="byte0-mux-in1">
+<path d="M477 226 L519 226" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="529,226 517,220 517,232"/>
+</g>
+</g>
+<g id="byte0">
+<path d="M371 162 L519 162" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="529,162 517,156 517,168"/>
+</g>
+<text x="450" y="144" text-anchor="middle" font-size="26" font-weight="700">B0</text>
+<g id="imem-error">
+<path d="M258 111 L258 62 L1191 62" stroke="#111111" fill="none" stroke-width="2.6" stroke-dasharray="9 6"/>
+<polygon points="1200,62 1189,56 1189,68"/>
+</g>
+<text x="802" y="42" text-anchor="middle" font-size="26" font-weight="700">imem_error</text>
+<g id="error-select">
+<path d="M583 62 L583 122" stroke="#111111" fill="none" stroke-width="2.6" stroke-dasharray="9 6"/>
+<polygon points="583,131 589,120 577,120"/>
+</g>
+<circle cx="583" cy="62" r="5.2"/>
+<g id="split">
+<rect x="734" y="124" width="141" height="140" fill="#fff" stroke="#111111" stroke-width="3"/>
+<text x="804.5" y="203" text-anchor="middle" font-size="30" font-weight="700">Split</text>
+</g>
+<g id="first-byte">
+<path d="M637 194 L724 194" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="734,194 722,188 722,200"/>
+</g>
+<g id="ifun">
+<path d="M875 158 L1191 158" stroke="#111111" fill="none" stroke-width="2.6" stroke-dasharray="9 6"/>
+<polygon points="1200,158 1189,152 1189,164"/>
+</g>
+<text x="1037.5" y="140" text-anchor="middle" font-size="28" font-weight="700">ifun</text>
+<g id="icode">
+<path d="M875 230 L1191 230" stroke="#111111" fill="none" stroke-width="2.6" stroke-dasharray="9 6"/>
+<polygon points="1200,230 1189,224 1189,236"/>
+</g>
+<text x="1037.5" y="212" text-anchor="middle" font-size="28" font-weight="700">icode</text>
+<g id="opcode-valid">
+<path d="M935 230 L935 278" stroke="#111111" fill="none" stroke-width="2.6" stroke-dasharray="9 6"/>
+<polygon points="935,287 941,276 929,276"/>
+</g>
+<circle cx="935" cy="230" r="5.2"/>
+<g id="valid">
+<rect x="872" y="287" width="126" height="57" fill="#fff" stroke="#111111" stroke-width="3"/>
+<text x="935" y="323.5" text-anchor="middle" font-size="25" font-weight="700">Valid</text>
+</g>
+<g id="instr-valid">
+<path d="M998 315 L1191 315" stroke="#111111" fill="none" stroke-width="2.6" stroke-dasharray="9 6"/>
+<polygon points="1200,315 1189,309 1189,321"/>
+</g>
+<text x="1099" y="297" text-anchor="middle" font-size="25" font-weight="700">instr_valid</text>
+<g id="bytes1-9">
+<path d="M371 420 L724 420" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="734,420 722,414 722,426"/>
+</g>
+<text x="552.5" y="402" text-anchor="middle" font-size="28" font-weight="700">B1 … B9</text>
+<g id="align">
+<rect x="734" y="368" width="174" height="104" fill="#fff" stroke="#111111" stroke-width="3"/>
+<text x="821" y="428" text-anchor="middle" font-size="28" font-weight="700">Align</text>
+</g>
+<g id="rA-rB">
+<path d="M908 394 L1190 394" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="1200,394 1188,388 1188,400"/>
+</g>
+<text x="1054" y="376" text-anchor="middle" font-size="26" font-weight="700">rA, rB</text>
+<g id="valC">
+<path d="M908 454 L1190 454" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="1200,454 1188,448 1188,460"/>
+</g>
+<text x="1054" y="436" text-anchor="middle" font-size="28" font-weight="700">valC</text>
+<g id="pc-increment">
+<rect x="734" y="545" width="206" height="118" fill="#fff" stroke="#111111" stroke-width="3"/>
+<text x="837" y="595" text-anchor="middle" font-size="27" font-weight="700">PC</text>
+<text x="837" y="629" text-anchor="middle" font-size="27" font-weight="700">Increment</text>
+</g>
+<text x="630" y="513" text-anchor="end" font-size="25" font-weight="400">need_regids(icode)</text>
+<g id="need-regids">
+<path d="M646 505 L784 505 L784 481" stroke="#111111" fill="none" stroke-width="2.6" stroke-dasharray="9 6"/>
+<polygon points="784,472 778,483 790,483"/>
+</g>
+<circle cx="784" cy="505" r="5.2"/>
+<g id="need-regids-inc">
+<path d="M784 505 L784 536" stroke="#111111" fill="none" stroke-width="2.6" stroke-dasharray="9 6"/>
+<polygon points="784,545 790,534 778,534"/>
+</g>
+<text x="860" y="721" text-anchor="middle" font-size="24" font-weight="400">need_valC(icode)</text>
+<g id="need-valC">
+<path d="M860 693 L860 672" stroke="#111111" fill="none" stroke-width="2.6" stroke-dasharray="9 6"/>
+<polygon points="860,663 854,674 866,674"/>
+</g>
+<g id="valP">
+<path d="M940 601 L1190 601" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="1200,601 1188,595 1188,607"/>
+</g>
+<text x="1070" y="583" text-anchor="middle" font-size="28" font-weight="700">valP</text>
+</g>
+</svg>

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="812" height="398" viewBox="0 0 812 398" role="img" aria-labelledby="name description">
+<title id="name">Y86-64 SEQ · Update PC</title>
+<desc id="description">selPC 为 call 及 Cnd 为真的 jXX 选 valC，为 ret 选 valM，其他指令选 valP。new_pc 是组合输出，pc 为当前 PC 寄存器输出，供 Fetch 使用。 黑色实线为数据和寄存器编号，虚线为控制或状态信号。同名端点共享信号。sel 函数表示组合选择逻辑，未指定编码。三角形时钟端在上升沿触发。</desc>
+<metadata>Reference: Bryant &amp; O’Hallaron, CS:APP 3e, §4.3, seq-std.hcl (https://csapp.cs.cmu.edu/3e/waside/waside-hcl.pdf#page=6). Original schematic. Selector names are diagram notation.</metadata>
+<rect width="812" height="398" fill="#fff"/>
+<g fill="#111111" font-family="Consolas, DejaVu Sans Mono, Liberation Mono, monospace" font-size="27" stroke-linejoin="miter">
+<g id="pc-mux">
+<polygon points="160,94 268,118 268,306 160,330" fill="#fff" stroke="#111111" stroke-width="3"/>
+<text x="214" y="221" text-anchor="middle" font-size="30" font-weight="700">MUX</text>
+<text x="88" y="146" text-anchor="end" font-size="27" font-weight="400">valP</text>
+<g id="pc-mux-in0">
+<path d="M101 138 L150 138" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="160,138 148,132 148,144"/>
+</g>
+<text x="88" y="220" text-anchor="end" font-size="27" font-weight="400">valC</text>
+<g id="pc-mux-in1">
+<path d="M101 212 L150 212" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="160,212 148,206 148,218"/>
+</g>
+<text x="88" y="294" text-anchor="end" font-size="27" font-weight="400">valM</text>
+<g id="pc-mux-in2">
+<path d="M101 286 L150 286" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="160,286 148,280 148,292"/>
+</g>
+<text x="214" y="43" text-anchor="middle" font-size="25" font-weight="400">selPC(icode, Cnd)</text>
+<g id="pc-mux-select">
+<path d="M214 56 L214 97" stroke="#111111" fill="none" stroke-width="2.6" stroke-dasharray="9 6"/>
+<polygon points="214,106 220,95 208,95"/>
+</g>
+</g>
+<g id="next-pc">
+<path d="M268 212 L480 212" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="490,212 478,206 478,218"/>
+</g>
+<text x="379" y="194" text-anchor="middle" font-size="28" font-weight="700">new_pc</text>
+<g id="pc-register">
+<rect x="490" y="143" width="150" height="138" fill="#fff" stroke="#111111" stroke-width="3"/>
+<text x="565" y="223" text-anchor="middle" font-size="35" font-weight="700">PC</text>
+</g>
+<g id="clock">
+<path d="M554 281 L565 268 L576 281" stroke="#111111" fill="none" stroke-width="3"/>
+<g id="clk">
+<path d="M565 333 L565 281" stroke="#111111" fill="none" stroke-width="2.6" stroke-dasharray="9 6"/>
+</g>
+<text x="565" y="359" text-anchor="middle" font-size="24" font-weight="400">clk</text>
+</g>
+<g id="pc">
+<path d="M640 212 L775 212" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="785,212 773,206 773,218"/>
+</g>
+<text x="712.5" y="194" text-anchor="middle" font-size="28" font-weight="700">pc</text>
+</g>
+</svg>

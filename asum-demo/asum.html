@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>asum.yo · Y86-64 SEQ</title>
+<style>
+:root{
+ --ink:#111417;--blue:#095bb5;--green:#006449;--rule:#d5dbe1;
+ --mono:Consolas,"Liberation Mono",monospace;--ui:"Segoe UI","Microsoft YaHei",sans-serif;
+ --cols:22.7% minmax(0,1fr) 20.6%;
+}
+*{box-sizing:border-box}
+body{margin:0;background:white;color:var(--ink);font:1.35vw var(--mono);height:100dvh;
+ display:grid;grid-template-rows:clamp(40px,6.35vh,65px) minmax(0,1fr);overflow:hidden}
+header,main{display:grid;grid-template-columns:var(--cols)}
+header{align-items:center;border-bottom:1px solid var(--rule);padding:0 .8vw}
+.file,.transport,.stagebar,#status>div{display:flex;align-items:center}
+.file{gap:1.5vw;font-size:1.5vw;font-weight:bold}
+#progress{font:1.18vw var(--mono);color:#52606e}
+#progress b{color:var(--ink)}
+.transport{justify-content:center;gap:1.25vw}
+button{display:flex;align-items:center;justify-content:center;color:inherit;cursor:pointer;
+ font:600 1.16vw var(--ui);background:none;border:0;padding:0}
+header button{height:clamp(34px,5.5vh,56px);width:3.3vw}
+#full{justify-self:end}
+button svg{width:clamp(20px,1.65vw,32px);height:auto;fill:none;stroke:currentColor;stroke-width:1.9;
+ stroke-linecap:round;stroke-linejoin:round}
+button:hover:not(:disabled){color:var(--blue);background:#f3f7fb}
+button:disabled{color:#bdc5ce;cursor:default}
+button:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+[hidden]{display:none!important}
+main,aside,section,#viewport{min-height:0;min-width:0}
+#program{border-right:1px solid var(--rule);display:grid}
+#listing{display:grid;grid-auto-rows:1fr;padding:.8vh 0;min-height:0;overflow:auto;
+ font-size:min(1.37vw,2.75vh)}
+.line{display:flex;align-items:center;white-space:pre;min-height:1.13em;line-height:1.12;border-left:.25vw solid transparent}
+.addr{width:4.35vw;text-align:right;flex:none;margin-right:1vw;color:#58626d;font-size:.91em}
+.label{font-weight:700}
+.dir{color:#333c46}
+.current{background:#eef5ff;border-color:var(--blue);font-weight:bold}
+.line.current,.current .addr,.access,.access .addr{color:var(--blue)}
+.line.access{color:var(--blue);border-color:var(--blue);font-weight:600}
+#registers{border-left:1px solid var(--rule);display:grid;grid-template-rows:1fr auto}
+#regs{display:grid;grid-template-rows:repeat(16,1fr);padding:.55vh 0;font-size:1.31vw;min-height:0}
+.reg{display:grid;grid-template-columns:2.7vw 4.5vw 1fr;align-items:center;padding:0 .72vw;border-left:.22vw solid transparent}
+.reg span{font-size:.86em;color:#5f6c77}
+.reg code{font:600 1em var(--mono)}
+.reg output{text-align:right}
+.reg:last-child{color:#68727e}
+#status{border-top:1px solid var(--rule);padding:.75vh .95vw;font-size:1.35vw}
+#status>div{height:5.2vh;justify-content:space-between}
+.reg.changed,.changed span,#status .changed{color:var(--green);font-weight:bold}
+.reg.changed{border-left-color:var(--green)}
+#cpu{display:flex;flex-direction:column}
+#viewport{flex:1;padding:1.4vh .55vw}
+#viewport>svg{display:block;width:100%;height:100%;overflow:visible;font-family:var(--mono)}
+.stagebar{justify-content:space-evenly;border-bottom:1px solid var(--rule);height:6.1vh;flex:none}
+.stagebar button{height:100%;padding:0 .46vw;border-bottom:2px solid transparent;white-space:nowrap}
+.stagebar button[aria-pressed=true]{color:var(--blue);border-color:currentColor}
+#exit{font-weight:500}
+.view-stage{cursor:zoom-in;outline:none}
+.view-stage:hover .enclosure,.view-stage:focus-visible .enclosure{stroke:#505860;stroke-width:3.6}
+#cpu svg text{user-select:none}
+@media(max-aspect-ratio: 4/3){
+ body{min-height:72vw}
+}
+@media(max-width:800px) and (orientation:portrait){
+ body{height:auto;overflow:auto;--cols:50% 50%;font-size:3vw}
+ header{grid-template-columns:42% 1fr 9%;padding:0 1.4vw}
+ header button{width:8vw}
+ .file{font-size:4vw;gap:2vw}
+ #progress{font-size:3vw}
+ #cpu{grid-area:1/1/2/3;height:92vw}
+ .stagebar{height:7.8vw}
+ .stagebar button{font-size:2.17vw}
+ #program,#registers{height:110vw;border-top:1px solid var(--rule)}
+ #listing,#regs,#status{font-size:3vw}
+ .reg{grid-template-columns:7vw 9vw 1fr}
+ .addr{width:10vw;margin-right:2vw}
+ #status>div{height:5vw}
+}
+</style>
+<header>
+ <div class="file">asum.yo <span id="progress"></span></div>
+ <div class="transport">
+  <button id="reset" aria-label="重置" title="重置 (R)"><svg viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 9"/></svg></button>
+  <button id="prev" aria-label="上一条" title="上一条 (←)"><svg viewBox="0 0 24 24"><path d="M5 5v14M19 5 9 12l10 7z"/></svg></button>
+  <button id="next" aria-label="下一条" title="下一条 (→)"><svg viewBox="0 0 24 24"><path d="M19 5v14M5 5l10 7-10 7z"/></svg></button>
+ </div>
+ <button id="full" title="全屏 (F)" aria-label="全屏"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
+</header>
+<main>
+ <aside id="program" aria-label="汇编程序"><div id="listing"></div></aside>
+ <section id="cpu">
+  <div class="stagebar" id="stages" aria-label="观察阶段" hidden></div>
+  <div id="viewport"></div>
+ </section>
+ <aside id="registers" aria-label="执行后寄存器">
+  <div id="regs"></div>
+  <div id="status"><div><b>Next PC</b><output id="pc"></output></div>
+   <div id="cc"></div><div><b>STAT</b><output id="stat"></output></div>
+  </div>
+ </aside>
+</main>
+<script>
+'use strict';
+const data={"listing":[[0,".pos 0","dir"],[0,"irmovq stack, %rsp","ins"],[10,"call main","ins"],[19,"halt","ins"],[24,".align 8","dir"],[24,"array:","label"],[24,".quad 0x000d000d000d","dir"],[32,".quad 0x00c000c000c0","dir"],[40,".quad 0x0b000b000b00","dir"],[48,".quad 0xa000a000a000","dir"],[56,"main:","label"],[56,"irmovq array, %rdi","ins"],[66,"irmovq $4, %rsi","ins"],[76,"call sum","ins"],[85,"ret","ins"],[86,"sum:","label"],[86,"irmovq $8, %r8","ins"],[96,"irmovq $1, %r9","ins"],[106,"xorq %rax, %rax","ins"],[108,"andq %rsi, %rsi","ins"],[110,"jmp test","ins"],[119,"loop:","label"],[119,"mrmovq (%rdi), %r10","ins"],[129,"addq %r10, %rax","ins"],[131,"addq %r8, %rdi","ins"],[133,"subq %r9, %rsi","ins"],[135,"test:","label"],[135,"jne loop","ins"],[144,"ret","ins"],[512,".pos 0x200","dir"],[512,"stack:","label"]],"steps":[{"i":3,"f":0,"P":"0xA","a":15,"b":4,"C":"0x200","E":"0x200","next":10},{"i":8,"f":0,"P":"0x13","C":"0x38","B":"0x200","E":"0x1F8","next":56},{"i":3,"f":0,"P":"0x42","a":15,"b":7,"C":"0x18","E":"0x18","next":66},{"i":3,"f":0,"P":"0x4C","a":15,"b":6,"C":"0x4","E":"0x4","next":76},{"i":8,"f":0,"P":"0x55","C":"0x56","B":"0x1F8","E":"0x1F0","next":86},{"i":3,"f":0,"P":"0x60","a":15,"b":8,"C":"0x8","E":"0x8","next":96},{"i":3,"f":0,"P":"0x6A","a":15,"b":9,"C":"0x1","E":"0x1","next":106},{"i":6,"f":3,"P":"0x6C","a":0,"b":0,"A":"0x0","B":"0x0","E":"0x0","cc":[1,0,0],"next":108},{"i":6,"f":2,"P":"0x6E","a":6,"b":6,"A":"0x4","B":"0x4","E":"0x4","cc":[0,0,0],"next":110},{"i":7,"f":0,"P":"0x77","C":"0x87","cnd":1,"next":135},{"i":7,"f":4,"P":"0x90","C":"0x77","cnd":1,"next":119},{"i":5,"f":0,"P":"0x81","a":10,"b":7,"C":"0x0","B":"0x18","E":"0x18","M":"0xD000D000D","next":129},{"i":6,"f":0,"P":"0x83","a":10,"b":0,"A":"0xD000D000D","B":"0x0","E":"0xD000D000D","cc":[0,0,0],"next":131},{"i":6,"f":0,"P":"0x85","a":8,"b":7,"A":"0x8","B":"0x18","E":"0x20","cc":[0,0,0],"next":133},{"i":6,"f":1,"P":"0x87","a":9,"b":6,"A":"0x1","B":"0x4","E":"0x3","cc":[0,0,0],"next":135},{"i":7,"f":4,"P":"0x90","C":"0x77","cnd":1,"next":119},{"i":5,"f":0,"P":"0x81","a":10,"b":7,"C":"0x0","B":"0x20","E":"0x20","M":"0xC000C000C0","next":129},{"i":6,"f":0,"P":"0x83","a":10,"b":0,"A":"0xC000C000C0","B":"0xD000D000D","E":"0xCD00CD00CD","cc":[0,0,0],"next":131},{"i":6,"f":0,"P":"0x85","a":8,"b":7,"A":"0x8","B":"0x20","E":"0x28","cc":[0,0,0],"next":133},{"i":6,"f":1,"P":"0x87","a":9,"b":6,"A":"0x1","B":"0x3","E":"0x2","cc":[0,0,0],"next":135},{"i":7,"f":4,"P":"0x90","C":"0x77","cnd":1,"next":119},{"i":5,"f":0,"P":"0x81","a":10,"b":7,"C":"0x0","B":"0x28","E":"0x28","M":"0xB000B000B00","next":129},{"i":6,"f":0,"P":"0x83","a":10,"b":0,"A":"0xB000B000B00","B":"0xCD00CD00CD","E":"0xBCD0BCD0BCD","cc":[0,0,0],"next":131},{"i":6,"f":0,"P":"0x85","a":8,"b":7,"A":"0x8","B":"0x28","E":"0x30","cc":[0,0,0],"next":133},{"i":6,"f":1,"P":"0x87","a":9,"b":6,"A":"0x1","B":"0x2","E":"0x1","cc":[0,0,0],"next":135},{"i":7,"f":4,"P":"0x90","C":"0x77","cnd":1,"next":119},{"i":5,"f":0,"P":"0x81","a":10,"b":7,"C":"0x0","B":"0x30","E":"0x30","M":"0xA000A000A000","next":129},{"i":6,"f":0,"P":"0x83","a":10,"b":0,"A":"0xA000A000A000","B":"0xBCD0BCD0BCD","E":"0xABCDABCDABCD","cc":[0,0,0],"next":131},{"i":6,"f":0,"P":"0x85","a":8,"b":7,"A":"0x8","B":"0x30","E":"0x38","cc":[0,0,0],"next":133},{"i":6,"f":1,"P":"0x87","a":9,"b":6,"A":"0x1","B":"0x1","E":"0x0","cc":[1,0,0],"next":135},{"i":7,"f":4,"P":"0x90","C":"0x77","cnd":0,"next":144},{"i":9,"f":0,"P":"0x91","A":"0x1F0","B":"0x1F0","E":"0x1F8","M":"0x55","next":85},{"i":9,"f":0,"P":"0x56","A":"0x1F8","B":"0x1F8","E":"0x200","M":"0x13","next":19},{"i":0,"f":0}],"states":[{"pc":0,"cc":[1,0,0],"regs":["0x0","0x0","0x0","0x0","0x0","0x0","0x0","0x0","0x0","0x0","0x0","0x0","0x0","0x0","0x0"],"stat":1},{"pc":10,"cc":[1,0,0],"regs":["0x0","0x0","0x0","0x0","0x200","0x0","0x0","0x0","0x0","0x0","0x0","0x0","0x0","0x0","0x0"],"stat":1},{"pc":56,"cc":[1,0,0],"regs":["0x0","0x0","0x0","0x0","0x1F8","0x0","0x0","0x0","0x0","0x0","0x0","0x0","0x0","0x0","0x0"],"stat":1},{"pc":66,"cc":[1,0,0],"regs":["0x0","0x0","0x0","0x0","0x1F8","0x0","0x0","0x18","0x0","0x0","0x0","0x0","0x0","0x0","0x0"],"stat":1},{"pc":76,"cc":[1,0,0],"regs":["0x0","0x0","0x0","0x0","0x1F8","0x0","0x4","0x18","0x0","0x0","0x0","0x0","0x0","0x0","0x0"],"stat":1},{"pc":86,"cc":[1,0,0],"regs":["0x0","0x0","0x0","0x0","0x1F0","0x0","0x4","0x18","0x0","0x0","0x0","0x0","0x0","0x0","0x0"],"stat":1},{"pc":96,"cc":[1,0,0],"regs":["0x0","0x0","0x0","0x0","0x1F0","0x0","0x4","0x18","0x8","0x0","0x0","0x0","0x0","0x0","0x0"],"stat":1},{"pc":106,"cc":[1,0,0],"regs":["0x0","0x0","0x0","0x0","0x1F0","0x0","0x4","0x18","0x8","0x1","0x0","0x0","0x0","0x0","0x0"],"stat":1},{"pc":108,"cc":[1,0,0],"regs":["0x0","0x0","0x0","0x0","0x1F0","0x0","0x4","0x18","0x8","0x1","0x0","0x0","0x0","0x0","0x0"],"stat":1},{"pc":110,"cc":[0,0,0],"regs":["0x0","0x0","0x0","0x0","0x1F0","0x0","0x4","0x18","0x8","0x1","0x0","0x0","0x0","0x0","0x0"],"stat":1},{"pc":135,"cc":[0,0,0],"regs":["0x0","0x0","0x0","0x0","0x1F0","0x0","0x4","0x18","0x8","0x1","0x0","0x0","0x0","0x0","0x0"],"stat":1},{"pc":119,"cc":[0,0,0],"regs":["0x0","0x0","0x0","0x0","0x1F0","0x0","0x4","0x18","0x8","0x1","0x0","0x0","0x0","0x0","0x0"],"stat":1},{"pc":129,"cc":[0,0,0],"regs":["0x0","0x0","0x0","0x0","0x1F0","0x0","0x4","0x18","0x8","0x1","0xD000D000D","0x0","0x0","0x0","0x0"],"stat":1},{"pc":131,"cc":[0,0,0],"regs":["0xD000D000D","0x0","0x0","0x0","0x1F0","0x0","0x4","0x18","0x8","0x1","0xD000D000D","0x0","0x0","0x0","0x0"],"stat":1},{"pc":133,"cc":[0,0,0],"regs":["0xD000D000D","0x0","0x0","0x0","0x1F0","0x0","0x4","0x20","0x8","0x1","0xD000D000D","0x0","0x0","0x0","0x0"],"stat":1},{"pc":135,"cc":[0,0,0],"regs":["0xD000D000D","0x0","0x0","0x0","0x1F0","0x0","0x3","0x20","0x8","0x1","0xD000D000D","0x0","0x0","0x0","0x0"],"stat":1},{"pc":119,"cc":[0,0,0],"regs":["0xD000D000D","0x0","0x0","0x0","0x1F0","0x0","0x3","0x20","0x8","0x1","0xD000D000D","0x0","0x0","0x0","0x0"],"stat":1},{"pc":129,"cc":[0,0,0],"regs":["0xD000D000D","0x0","0x0","0x0","0x1F0","0x0","0x3","0x20","0x8","0x1","0xC000C000C0","0x0","0x0","0x0","0x0"],"stat":1},{"pc":131,"cc":[0,0,0],"regs":["0xCD00CD00CD","0x0","0x0","0x0","0x1F0","0x0","0x3","0x20","0x8","0x1","0xC000C000C0","0x0","0x0","0x0","0x0"],"stat":1},{"pc":133,"cc":[0,0,0],"regs":["0xCD00CD00CD","0x0","0x0","0x0","0x1F0","0x0","0x3","0x28","0x8","0x1","0xC000C000C0","0x0","0x0","0x0","0x0"],"stat":1},{"pc":135,"cc":[0,0,0],"regs":["0xCD00CD00CD","0x0","0x0","0x0","0x1F0","0x0","0x2","0x28","0x8","0x1","0xC000C000C0","0x0","0x0","0x0","0x0"],"stat":1},{"pc":119,"cc":[0,0,0],"regs":["0xCD00CD00CD","0x0","0x0","0x0","0x1F0","0x0","0x2","0x28","0x8","0x1","0xC000C000C0","0x0","0x0","0x0","0x0"],"stat":1},{"pc":129,"cc":[0,0,0],"regs":["0xCD00CD00CD","0x0","0x0","0x0","0x1F0","0x0","0x2","0x28","0x8","0x1","0xB000B000B00","0x0","0x0","0x0","0x0"],"stat":1},{"pc":131,"cc":[0,0,0],"regs":["0xBCD0BCD0BCD","0x0","0x0","0x0","0x1F0","0x0","0x2","0x28","0x8","0x1","0xB000B000B00","0x0","0x0","0x0","0x0"],"stat":1},{"pc":133,"cc":[0,0,0],"regs":["0xBCD0BCD0BCD","0x0","0x0","0x0","0x1F0","0x0","0x2","0x30","0x8","0x1","0xB000B000B00","0x0","0x0","0x0","0x0"],"stat":1},{"pc":135,"cc":[0,0,0],"regs":["0xBCD0BCD0BCD","0x0","0x0","0x0","0x1F0","0x0","0x1","0x30","0x8","0x1","0xB000B000B00","0x0","0x0","0x0","0x0"],"stat":1},{"pc":119,"cc":[0,0,0],"regs":["0xBCD0BCD0BCD","0x0","0x0","0x0","0x1F0","0x0","0x1","0x30","0x8","0x1","0xB000B000B00","0x0","0x0","0x0","0x0"],"stat":1},{"pc":129,"cc":[0,0,0],"regs":["0xBCD0BCD0BCD","0x0","0x0","0x0","0x1F0","0x0","0x1","0x30","0x8","0x1","0xA000A000A000","0x0","0x0","0x0","0x0"],"stat":1},{"pc":131,"cc":[0,0,0],"regs":["0xABCDABCDABCD","0x0","0x0","0x0","0x1F0","0x0","0x1","0x30","0x8","0x1","0xA000A000A000","0x0","0x0","0x0","0x0"],"stat":1},{"pc":133,"cc":[0,0,0],"regs":["0xABCDABCDABCD","0x0","0x0","0x0","0x1F0","0x0","0x1","0x38","0x8","0x1","0xA000A000A000","0x0","0x0","0x0","0x0"],"stat":1},{"pc":135,"cc":[1,0,0],"regs":["0xABCDABCDABCD","0x0","0x0","0x0","0x1F0","0x0","0x0","0x38","0x8","0x1","0xA000A000A000","0x0","0x0","0x0","0x0"],"stat":1},{"pc":144,"cc":[1,0,0],"regs":["0xABCDABCDABCD","0x0","0x0","0x0","0x1F0","0x0","0x0","0x38","0x8","0x1","0xA000A000A000","0x0","0x0","0x0","0x0"],"stat":1},{"pc":85,"cc":[1,0,0],"regs":["0xABCDABCDABCD","0x0","0x0","0x0","0x1F8","0x0","0x0","0x38","0x8","0x1","0xA000A000A000","0x0","0x0","0x0","0x0"],"stat":1},{"pc":19,"cc":[1,0,0],"regs":["0xABCDABCDABCD","0x0","0x0","0x0","0x200","0x0","0x0","0x38","0x8","0x1","0xA000A000A000","0x0","0x0","0x0","0x0"],"stat":1},{"pc":19,"cc":[1,0,0],"regs":["0xABCDABCDABCD","0x0","0x0","0x0","0x200","0x0","0x0","0x38","0x8","0x1","0xA000A000A000","0x0","0x0","0x0","0x0"],"stat":2}],"names":["rax","rcx","rdx","rbx","rsp","rbp","rsi","rdi","r8","r9","r10","r11","r12","r13","r14"],"svgs":["\u003csvg xmlns=\"http://www.w3.org/2000/svg\" width=\"1228\" height=\"740\" viewBox=\"0 0 1228 740\" role=\"img\" aria-labelledby=\"name description\">\n\u003ctitle id=\"name\">Y86-64 SEQ · Fetch\u003c/title>\n\u003cdesc id=\"description\">B0 为首字节，B1…B9 为余下九个字节。imem_error 时在拆分之前选择 0x10，与 HCL 分别选择 INOP、FNONE 等价。Split 拆出高四位 icode 和低四位 ifun。Valid 检查 icode。Align 由 need_regids 选择寄存器字节以及 valC 的起点。valP = pc + 1 + need_regids + 8 × need_valC。 黑色实线为数据和寄存器编号，虚线为控制或状态信号。同名端点共享信号。sel 函数表示组合选择逻辑，未指定编码。三角形时钟端在上升沿触发。\u003c/desc>\n\u003cmetadata>Reference: Bryant &amp; O’Hallaron, CS:APP 3e, §4.3, seq-std.hcl (https://csapp.cs.cmu.edu/3e/waside/waside-hcl.pdf#page=6). Original schematic. Selector names are diagram notation.\u003c/metadata>\n\u003crect width=\"1228\" height=\"740\" fill=\"#fff\"/>\n\u003cg fill=\"#111111\" font-family=\"Consolas, DejaVu Sans Mono, Liberation Mono, monospace\" font-size=\"27\" stroke-linejoin=\"miter\">\n\u003cg id=\"instruction-memory\">\n\u003crect x=\"145\" y=\"111\" width=\"226\" height=\"343\" fill=\"#fff\" stroke=\"#111111\" stroke-width=\"3\"/>\n\u003ctext x=\"258\" y=\"273\" text-anchor=\"middle\" font-size=\"30\" font-weight=\"700\">Instruction\u003c/text>\n\u003ctext x=\"258\" y=\"310\" text-anchor=\"middle\" font-size=\"30\" font-weight=\"700\">memory\u003c/text>\n\u003c/g>\n\u003cg id=\"pc\">\n\u003cpath d=\"M74 194 L135 194\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"145,194 133,188 133,200\"/>\n\u003c/g>\n\u003ctext x=\"58\" y=\"202\" text-anchor=\"end\" font-size=\"28\" font-weight=\"400\">pc\u003c/text>\n\u003cg id=\"pc-to-increment\">\n\u003cpath d=\"M105 194 L105 601 L724 601\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"734,601 722,595 722,607\"/>\n\u003c/g>\n\u003ccircle cx=\"105\" cy=\"194\" r=\"5.2\"/>\n\u003ctext x=\"159\" y=\"585\" text-anchor=\"middle\" font-size=\"27\" font-weight=\"700\">pc\u003c/text>\n\u003cg id=\"byte0-mux\">\n\u003cpolygon points=\"529,119 637,143 637,245 529,269\" fill=\"#fff\" stroke=\"#111111\" stroke-width=\"3\"/>\n\u003ctext x=\"583\" y=\"203\" text-anchor=\"middle\" font-size=\"30\" font-weight=\"700\">MUX\u003c/text>\n\u003ctext x=\"464\" y=\"234\" text-anchor=\"end\" font-size=\"27\" font-weight=\"400\">0x10\u003c/text>\n\u003cg id=\"byte0-mux-in1\">\n\u003cpath d=\"M477 226 L519 226\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"529,226 517,220 517,232\"/>\n\u003c/g>\n\u003c/g>\n\u003cg id=\"byte0\">\n\u003cpath d=\"M371 162 L519 162\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"529,162 517,156 517,168\"/>\n\u003c/g>\n\u003ctext x=\"450\" y=\"144\" text-anchor=\"middle\" font-size=\"26\" font-weight=\"700\">B0\u003c/text>\n\u003cg id=\"imem-error\">\n\u003cpath d=\"M258 111 L258 62 L1191 62\" stroke=\"#111111\" fill=\"none\" stroke-width=\"2.6\" stroke-dasharray=\"9 6\"/>\n\u003cpolygon points=\"1200,62 1189,56 1189,68\"/>\n\u003c/g>\n\u003ctext x=\"802\" y=\"42\" text-anchor=\"middle\" font-size=\"26\" font-weight=\"700\">imem_error\u003c/text>\n\u003cg id=\"error-select\">\n\u003cpath d=\"M583 62 L583 122\" stroke=\"#111111\" fill=\"none\" stroke-width=\"2.6\" stroke-dasharray=\"9 6\"/>\n\u003cpolygon points=\"583,131 589,120 577,120\"/>\n\u003c/g>\n\u003ccircle cx=\"583\" cy=\"62\" r=\"5.2\"/>\n\u003cg id=\"split\">\n\u003crect x=\"734\" y=\"124\" width=\"141\" height=\"140\" fill=\"#fff\" stroke=\"#111111\" stroke-width=\"3\"/>\n\u003ctext x=\"804.5\" y=\"203\" text-anchor=\"middle\" font-size=\"30\" font-weight=\"700\">Split\u003c/text>\n\u003c/g>\n\u003cg id=\"first-byte\">\n\u003cpath d=\"M637 194 L724 194\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"734,194 722,188 722,200\"/>\n\u003c/g>\n\u003cg id=\"ifun\">\n\u003cpath d=\"M875 158 L1191 158\" stroke=\"#111111\" fill=\"none\" stroke-width=\"2.6\" stroke-dasharray=\"9 6\"/>\n\u003cpolygon points=\"1200,158 1189,152 1189,164\"/>\n\u003c/g>\n\u003ctext x=\"1037.5\" y=\"140\" text-anchor=\"middle\" font-size=\"28\" font-weight=\"700\">ifun\u003c/text>\n\u003cg id=\"icode\">\n\u003cpath d=\"M875 230 L1191 230\" stroke=\"#111111\" fill=\"none\" stroke-width=\"2.6\" stroke-dasharray=\"9 6\"/>\n\u003cpolygon points=\"1200,230 1189,224 1189,236\"/>\n\u003c/g>\n\u003ctext x=\"1037.5\" y=\"212\" text-anchor=\"middle\" font-size=\"28\" font-weight=\"700\">icode\u003c/text>\n\u003cg id=\"opcode-valid\">\n\u003cpath d=\"M935 230 L935 278\" stroke=\"#111111\" fill=\"none\" stroke-width=\"2.6\" stroke-dasharray=\"9 6\"/>\n\u003cpolygon points=\"935,287 941,276 929,276\"/>\n\u003c/g>\n\u003ccircle cx=\"935\" cy=\"230\" r=\"5.2\"/>\n\u003cg id=\"valid\">\n\u003crect x=\"872\" y=\"287\" width=\"126\" height=\"57\" fill=\"#fff\" stroke=\"#111111\" stroke-width=\"3\"/>\n\u003ctext x=\"935\" y=\"323.5\" text-anchor=\"middle\" font-size=\"25\" font-weight=\"700\">Valid\u003c/text>\n\u003c/g>\n\u003cg id=\"instr-valid\">\n\u003cpath d=\"M998 315 L1191 315\" stroke=\"#111111\" fill=\"none\" stroke-width=\"2.6\" stroke-dasharray=\"9 6\"/>\n\u003cpolygon points=\"1200,315 1189,309 1189,321\"/>\n\u003c/g>\n\u003ctext x=\"1099\" y=\"297\" text-anchor=\"middle\" font-size=\"25\" font-weight=\"700\">instr_valid\u003c/text>\n\u003cg id=\"bytes1-9\">\n\u003cpath d=\"M371 420 L724 420\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"734,420 722,414 722,426\"/>\n\u003c/g>\n\u003ctext x=\"552.5\" y=\"402\" text-anchor=\"middle\" font-size=\"28\" font-weight=\"700\">B1 … B9\u003c/text>\n\u003cg id=\"align\">\n\u003crect x=\"734\" y=\"368\" width=\"174\" height=\"104\" fill=\"#fff\" stroke=\"#111111\" stroke-width=\"3\"/>\n\u003ctext x=\"821\" y=\"428\" text-anchor=\"middle\" font-size=\"28\" font-weight=\"700\">Align\u003c/text>\n\u003c/g>\n\u003cg id=\"rA-rB\">\n\u003cpath d=\"M908 394 L1190 394\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"1200,394 1188,388 1188,400\"/>\n\u003c/g>\n\u003ctext x=\"1054\" y=\"376\" text-anchor=\"middle\" font-size=\"26\" font-weight=\"700\">rA, rB\u003c/text>\n\u003cg id=\"valC\">\n\u003cpath d=\"M908 454 L1190 454\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"1200,454 1188,448 1188,460\"/>\n\u003c/g>\n\u003ctext x=\"1054\" y=\"436\" text-anchor=\"middle\" font-size=\"28\" font-weight=\"700\">valC\u003c/text>\n\u003cg id=\"pc-increment\">\n\u003crect x=\"734\" y=\"545\" width=\"206\" height=\"118\" fill=\"#fff\" stroke=\"#111111\" stroke-width=\"3\"/>\n\u003ctext x=\"837\" y=\"595\" text-anchor=\"middle\" font-size=\"27\" font-weight=\"700\">PC\u003c/text>\n\u003ctext x=\"837\" y=\"629\" text-anchor=\"middle\" font-size=\"27\" font-weight=\"700\">Increment\u003c/text>\n\u003c/g>\n\u003ctext x=\"630\" y=\"513\" text-anchor=\"end\" font-size=\"25\" font-weight=\"400\">need_regids(icode)\u003c/text>\n\u003cg id=\"need-regids\">\n\u003cpath d=\"M646 505 L784 505 L784 481\" stroke=\"#111111\" fill=\"none\" stroke-width=\"2.6\" stroke-dasharray=\"9 6\"/>\n\u003cpolygon points=\"784,472 778,483 790,483\"/>\n\u003c/g>\n\u003ccircle cx=\"784\" cy=\"505\" r=\"5.2\"/>\n\u003cg id=\"need-regids-inc\">\n\u003cpath d=\"M784 505 L784 536\" stroke=\"#111111\" fill=\"none\" stroke-width=\"2.6\" stroke-dasharray=\"9 6\"/>\n\u003cpolygon points=\"784,545 790,534 778,534\"/>\n\u003c/g>\n\u003ctext x=\"860\" y=\"721\" text-anchor=\"middle\" font-size=\"24\" font-weight=\"400\">need_valC(icode)\u003c/text>\n\u003cg id=\"need-valC\">\n\u003cpath d=\"M860 693 L860 672\" stroke=\"#111111\" fill=\"none\" stroke-width=\"2.6\" stroke-dasharray=\"9 6\"/>\n\u003cpolygon points=\"860,663 854,674 866,674\"/>\n\u003c/g>\n\u003cg id=\"valP\">\n\u003cpath d=\"M940 601 L1190 601\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"1200,601 1188,595 1188,607\"/>\n\u003c/g>\n\u003ctext x=\"1070\" y=\"583\" text-anchor=\"middle\" font-size=\"28\" font-weight=\"700\">valP\u003c/text>\n\u003c/g>\n\u003c/svg>\n","\u003csvg xmlns=\"http://www.w3.org/2000/svg\" width=\"835\" height=\"614\" viewBox=\"0 0 835 614\" role=\"img\" aria-labelledby=\"name description\">\n\u003ctitle id=\"name\">Y86-64 SEQ · Decode\u003c/title>\n\u003cdesc id=\"description\">寄存器文件和 Write Back 图中的是同一组寄存器。这里只画组合读口。selSrcA 为寄存器传送、rmmovq、OPq、pushq 选 rA，为 popq、ret 选 RRSP。selSrcB 为 OPq、rmmovq、mrmovq 选 rB，为栈操作、call、ret 选 RRSP。其他情况选 RNONE。 黑色实线为数据和寄存器编号，虚线为控制或状态信号。同名端点共享信号。sel 函数表示组合选择逻辑，未指定编码。三角形时钟端在上升沿触发。\u003c/desc>\n\u003cmetadata>Reference: Bryant &amp; O’Hallaron, CS:APP 3e, §4.3, seq-std.hcl (https://csapp.cs.cmu.edu/3e/waside/waside-hcl.pdf#page=6). Original schematic. Selector names are diagram notation.\u003c/metadata>\n\u003crect width=\"835\" height=\"614\" fill=\"#fff\"/>\n\u003cg fill=\"#111111\" font-family=\"Consolas, DejaVu Sans Mono, Liberation Mono, monospace\" font-size=\"27\" stroke-linejoin=\"miter\">\n\u003cg id=\"srcA-mux\">\n\u003cpolygon points=\"174,94 282,118 282,266 174,290\" fill=\"#fff\" stroke=\"#111111\" stroke-width=\"3\"/>\n\u003ctext x=\"228\" y=\"201\" text-anchor=\"middle\" font-size=\"30\" font-weight=\"700\">MUX\u003c/text>\n\u003ctext x=\"102\" y=\"138\" text-anchor=\"end\" font-size=\"27\" font-weight=\"400\">rA\u003c/text>\n\u003cg id=\"srcA-mux-in0\">\n\u003cpath d=\"M115 130 L164 130\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"174,130 162,124 162,136\"/>\n\u003c/g>\n\u003ctext x=\"102\" y=\"200\" text-anchor=\"end\" font-size=\"27\" font-weight=\"400\">RRSP\u003c/text>\n\u003cg id=\"srcA-mux-in1\">\n\u003cpath d=\"M115 192 L164 192\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"174,192 162,186 162,198\"/>\n\u003c/g>\n\u003ctext x=\"102\" y=\"262\" text-anchor=\"end\" font-size=\"27\" font-weight=\"400\">RNONE\u003c/text>\n\u003cg id=\"srcA-mux-in2\">\n\u003cpath d=\"M115 254 L164 254\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"174,254 162,248 162,260\"/>\n\u003c/g>\n\u003ctext x=\"228\" y=\"43\" text-anchor=\"middle\" font-size=\"25\" font-weight=\"400\">selSrcA(icode)\u003c/text>\n\u003cg id=\"srcA-mux-select\">\n\u003cpath d=\"M228 56 L228 97\" stroke=\"#111111\" fill=\"none\" stroke-width=\"2.6\" stroke-dasharray=\"9 6\"/>\n\u003cpolygon points=\"228,106 234,95 222,95\"/>\n\u003c/g>\n\u003c/g>\n\u003cg id=\"srcB-mux\">\n\u003cpolygon points=\"174,324 282,348 282,496 174,520\" fill=\"#fff\" stroke=\"#111111\" stroke-width=\"3\"/>\n\u003ctext x=\"228\" y=\"431\" text-anchor=\"middle\" font-size=\"30\" font-weight=\"700\">MUX\u003c/text>\n\u003ctext x=\"102\" y=\"368\" text-anchor=\"end\" font-size=\"27\" font-weight=\"400\">rB\u003c/text>\n\u003cg id=\"srcB-mux-in0\">\n\u003cpath d=\"M115 360 L164 360\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"174,360 162,354 162,366\"/>\n\u003c/g>\n\u003ctext x=\"102\" y=\"430\" text-anchor=\"end\" font-size=\"27\" font-weight=\"400\">RRSP\u003c/text>\n\u003cg id=\"srcB-mux-in1\">\n\u003cpath d=\"M115 422 L164 422\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"174,422 162,416 162,428\"/>\n\u003c/g>\n\u003ctext x=\"102\" y=\"492\" text-anchor=\"end\" font-size=\"27\" font-weight=\"400\">RNONE\u003c/text>\n\u003cg id=\"srcB-mux-in2\">\n\u003cpath d=\"M115 484 L164 484\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"174,484 162,478 162,490\"/>\n\u003c/g>\n\u003ctext x=\"228\" y=\"587\" text-anchor=\"middle\" font-size=\"25\" font-weight=\"400\">selSrcB(icode)\u003c/text>\n\u003cg id=\"srcB-mux-select\">\n\u003cpath d=\"M228 558 L228 517\" stroke=\"#111111\" fill=\"none\" stroke-width=\"2.6\" stroke-dasharray=\"9 6\"/>\n\u003cpolygon points=\"228,508 222,519 234,519\"/>\n\u003c/g>\n\u003c/g>\n\u003cg id=\"register-file\">\n\u003crect x=\"468\" y=\"111\" width=\"207\" height=\"392\" fill=\"#fff\" stroke=\"#111111\" stroke-width=\"3\"/>\n\u003ctext x=\"571.5\" y=\"297\" text-anchor=\"middle\" font-size=\"31\" font-weight=\"700\">Register\u003c/text>\n\u003ctext x=\"571.5\" y=\"335\" text-anchor=\"middle\" font-size=\"31\" font-weight=\"700\">file\u003c/text>\n\u003c/g>\n\u003cg id=\"srcA\">\n\u003cpath d=\"M282 192 L458 192\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"468,192 456,186 456,198\"/>\n\u003c/g>\n\u003ctext x=\"375\" y=\"174\" text-anchor=\"middle\" font-size=\"28\" font-weight=\"700\">srcA\u003c/text>\n\u003ctext x=\"571\" y=\"200\" text-anchor=\"middle\" font-size=\"26\" font-weight=\"400\">Read A\u003c/text>\n\u003cg id=\"valA\">\n\u003cpath d=\"M675 192 L798 192\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"808,192 796,186 796,198\"/>\n\u003c/g>\n\u003ctext x=\"741.5\" y=\"174\" text-anchor=\"middle\" font-size=\"28\" font-weight=\"700\">valA\u003c/text>\n\u003cg id=\"srcB\">\n\u003cpath d=\"M282 422 L458 422\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"468,422 456,416 456,428\"/>\n\u003c/g>\n\u003ctext x=\"375\" y=\"404\" text-anchor=\"middle\" font-size=\"28\" font-weight=\"700\">srcB\u003c/text>\n\u003ctext x=\"571\" y=\"430\" text-anchor=\"middle\" font-size=\"26\" font-weight=\"400\">Read B\u003c/text>\n\u003cg id=\"valB\">\n\u003cpath d=\"M675 422 L798 422\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"808,422 796,416 796,428\"/>\n\u003c/g>\n\u003ctext x=\"741.5\" y=\"404\" text-anchor=\"middle\" font-size=\"28\" font-weight=\"700\">valB\u003c/text>\n\u003c/g>\n\u003c/svg>\n","\u003csvg xmlns=\"http://www.w3.org/2000/svg\" width=\"1006\" height=\"730\" viewBox=\"0 0 1006 730\" role=\"img\" aria-labelledby=\"name description\">\n\u003ctitle id=\"name\">Y86-64 SEQ · Execute\u003c/title>\n\u003cdesc id=\"description\">selB 和 selA 分别选择两个 64 位操作数。IOPQ 时 alufun 取 ifun，其他指令取 0 即 ADD。只有 OPq 写入候选条件码。Cond 读取当前条件码和 ifun，Cnd 用于条件传送和跳转。 黑色实线为数据和寄存器编号，虚线为控制或状态信号。同名端点共享信号。sel 函数表示组合选择逻辑，未指定编码。三角形时钟端在上升沿触发。\u003c/desc>\n\u003cmetadata>Reference: Bryant &amp; O’Hallaron, CS:APP 3e, §4.3, seq-std.hcl (https://csapp.cs.cmu.edu/3e/waside/waside-hcl.pdf#page=6). Original schematic. Selector names are diagram notation.\u003c/metadata>\n\u003crect width=\"1006\" height=\"730\" fill=\"#fff\"/>\n\u003cg fill=\"#111111\" font-family=\"Consolas, DejaVu Sans Mono, Liberation Mono, monospace\" font-size=\"27\" stroke-linejoin=\"miter\">\n\u003cg id=\"aluB-mux\">\n\u003cpolygon points=\"158,149 266,173 266,275 158,299\" fill=\"#fff\" stroke=\"#111111\" stroke-width=\"3\"/>\n\u003ctext x=\"212\" y=\"233\" text-anchor=\"middle\" font-size=\"30\" font-weight=\"700\">MUX\u003c/text>\n\u003ctext x=\"86\" y=\"200\" text-anchor=\"end\" font-size=\"27\" font-weight=\"400\">0\u003c/text>\n\u003cg id=\"aluB-mux-in0\">\n\u003cpath d=\"M99 192 L148 192\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"158,192 146,186 146,198\"/>\n\u003c/g>\n\u003ctext x=\"86\" y=\"264\" text-anchor=\"end\" font-size=\"27\" font-weight=\"400\">valB\u003c/text>\n\u003cg id=\"aluB-mux-in1\">\n\u003cpath d=\"M99 256 L148 256\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"158,256 146,250 146,262\"/>\n\u003c/g>\n\u003ctext x=\"212\" y=\"95\" text-anchor=\"middle\" font-size=\"25\" font-weight=\"400\">selB(icode)\u003c/text>\n\u003cg id=\"aluB-mux-select\">\n\u003cpath d=\"M212 108 L212 152\" stroke=\"#111111\" fill=\"none\" stroke-width=\"2.6\" stroke-dasharray=\"9 6\"/>\n\u003cpolygon points=\"212,161 218,150 206,150\"/>\n\u003c/g>\n\u003c/g>\n\u003cg id=\"aluA-mux\">\n\u003cpolygon points=\"158,359 266,383 266,561 158,585\" fill=\"#fff\" stroke=\"#111111\" stroke-width=\"3\"/>\n\u003ctext x=\"212\" y=\"481\" text-anchor=\"middle\" font-size=\"30\" font-weight=\"700\">MUX\u003c/text>\n\u003ctext x=\"86\" y=\"403.5\" text-anchor=\"end\" font-size=\"27\" font-weight=\"400\">valC\u003c/text>\n\u003cg id=\"aluA-mux-in0\">\n\u003cpath d=\"M99 395.5 L148 395.5\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"158,395.5 146,389.5 146,401.5\"/>\n\u003c/g>\n\u003ctext x=\"86\" y=\"454.5\" text-anchor=\"end\" font-size=\"27\" font-weight=\"400\">−8\u003c/text>\n\u003cg id=\"aluA-mux-in1\">\n\u003cpath d=\"M99 446.5 L148 446.5\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"158,446.5 146,440.5 146,452.5\"/>\n\u003c/g>\n\u003ctext x=\"86\" y=\"505.5\" text-anchor=\"end\" font-size=\"27\" font-weight=\"400\">8\u003c/text>\n\u003cg id=\"aluA-mux-in2\">\n\u003cpath d=\"M99 497.5 L148 497.5\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"158,497.5 146,491.5 146,503.5\"/>\n\u003c/g>\n\u003ctext x=\"86\" y=\"556.5\" text-anchor=\"end\" font-size=\"27\" font-weight=\"400\">valA\u003c/text>\n\u003cg id=\"aluA-mux-in3\">\n\u003cpath d=\"M99 548.5 L148 548.5\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"158,548.5 146,542.5 146,554.5\"/>\n\u003c/g>\n\u003ctext x=\"212\" y=\"648\" text-anchor=\"middle\" font-size=\"25\" font-weight=\"400\">selA(icode)\u003c/text>\n\u003cg id=\"aluA-mux-select\">\n\u003cpath d=\"M212 619 L212 582\" stroke=\"#111111\" fill=\"none\" stroke-width=\"2.6\" stroke-dasharray=\"9 6\"/>\n\u003cpolygon points=\"212,573 206,584 218,584\"/>\n\u003c/g>\n\u003c/g>\n\u003cg id=\"alufun-mux\">\n\u003cpolygon points=\"485,82 593,106 593,208 485,232\" fill=\"#fff\" stroke=\"#111111\" stroke-width=\"3\"/>\n\u003ctext x=\"539\" y=\"166\" text-anchor=\"middle\" font-size=\"30\" font-weight=\"700\">MUX\u003c/text>\n\u003ctext x=\"427\" y=\"133\" text-anchor=\"end\" font-size=\"27\" font-weight=\"400\">ifun\u003c/text>\n\u003cg id=\"alufun-mux-in0\">\n\u003cpath d=\"M440 125 L476 125\" stroke=\"#111111\" fill=\"none\" stroke-width=\"2.6\" stroke-dasharray=\"9 6\"/>\n\u003cpolygon points=\"485,125 474,119 474,131\"/>\n\u003c/g>\n\u003ctext x=\"427\" y=\"197\" text-anchor=\"end\" font-size=\"27\" font-weight=\"400\">0\u003c/text>\n\u003cg id=\"alufun-mux-in1\">\n\u003cpath d=\"M440 189 L476 189\" stroke=\"#111111\" fill=\"none\" stroke-width=\"2.6\" stroke-dasharray=\"9 6\"/>\n\u003cpolygon points=\"485,189 474,183 474,195\"/>\n\u003c/g>\n\u003ctext x=\"539\" y=\"32\" text-anchor=\"middle\" font-size=\"25\" font-weight=\"400\">icode == IOPQ\u003c/text>\n\u003cg id=\"alufun-mux-select\">\n\u003cpath d=\"M539 45 L539 85\" stroke=\"#111111\" fill=\"none\" stroke-width=\"2.6\" stroke-dasharray=\"9 6\"/>\n\u003cpolygon points=\"539,94 545,83 533,83\"/>\n\u003c/g>\n\u003c/g>\n\u003cg id=\"alu\">\n\u003crect x=\"523\" y=\"262\" width=\"150\" height=\"176\" fill=\"#fff\" stroke=\"#111111\" stroke-width=\"3\"/>\n\u003ctext x=\"598\" y=\"361\" text-anchor=\"middle\" font-size=\"35\" font-weight=\"700\">ALU\u003c/text>\n\u003c/g>\n\u003cg id=\"aluB\">\n\u003cpath d=\"M266 224 L398 224 L398 308 L513 308\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"523,308 511,302 511,314\"/>\n\u003c/g>\n\u003ctext x=\"332\" y=\"207\" text-anchor=\"middle\" font-size=\"28\" font-weight=\"700\">aluB\u003c/text>\n\u003cg id=\"aluA\">\n\u003cpath d=\"M266 472 L398 472 L398 392 L513 392\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"523,392 511,386 511,398\"/>\n\u003c/g>\n\u003ctext x=\"332\" y=\"455\" text-anchor=\"middle\" font-size=\"28\" font-weight=\"700\">aluA\u003c/text>\n\u003cg id=\"alufun\">\n\u003cpath d=\"M593 157 L632 157 L632 253\" stroke=\"#111111\" fill=\"none\" stroke-width=\"2.6\" stroke-dasharray=\"9 6\"/>\n\u003cpolygon points=\"632,262 638,251 626,251\"/>\n\u003c/g>\n\u003ctext x=\"650\" y=\"216\" text-anchor=\"start\" font-size=\"27\" font-weight=\"700\">alufun\u003c/text>\n\u003cg id=\"valE\">\n\u003cpath d=\"M673 350 L969 350\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"979,350 967,344 967,356\"/>\n\u003c/g>\n\u003ctext x=\"826\" y=\"332\" text-anchor=\"middle\" font-size=\"28\" font-weight=\"700\">valE\u003c/text>\n\u003cg id=\"cc-register\">\n\u003crect x=\"523\" y=\"548\" width=\"150\" height=\"100\" fill=\"#fff\" stroke=\"#111111\" stroke-width=\"3\"/>\n\u003ctext x=\"598\" y=\"607\" text-anchor=\"middle\" font-size=\"31\" font-weight=\"700\">CC\u003c/text>\n\u003c/g>\n\u003cg id=\"cc-data\">\n\u003cpath d=\"M598 438 L598 538\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"598,548 604,536 592,536\"/>\n\u003c/g>\n\u003ctext x=\"614\" y=\"500\" text-anchor=\"start\" font-size=\"25\" font-weight=\"400\">new_CC\u003c/text>\n\u003ctext x=\"445\" y=\"605\" text-anchor=\"end\" font-size=\"24\" font-weight=\"400\">set_cc(icode)\u003c/text>\n\u003cg id=\"cc-enable\">\n\u003cpath d=\"M458 598 L514 598\" stroke=\"#111111\" fill=\"none\" stroke-width=\"2.6\" stroke-dasharray=\"9 6\"/>\n\u003cpolygon points=\"523,598 512,592 512,604\"/>\n\u003c/g>\n\u003cg id=\"clock\">\n\u003cpath d=\"M587 648 L598 635 L609 648\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cg id=\"clk\">\n\u003cpath d=\"M598 680 L598 648\" stroke=\"#111111\" fill=\"none\" stroke-width=\"2.6\" stroke-dasharray=\"9 6\"/>\n\u003c/g>\n\u003ctext x=\"598\" y=\"706\" text-anchor=\"middle\" font-size=\"24\" font-weight=\"400\">clk\u003c/text>\n\u003c/g>\n\u003cg id=\"condition\">\n\u003crect x=\"762\" y=\"548\" width=\"110\" height=\"100\" fill=\"#fff\" stroke=\"#111111\" stroke-width=\"3\"/>\n\u003ctext x=\"817\" y=\"606\" text-anchor=\"middle\" font-size=\"28\" font-weight=\"700\">Cond\u003c/text>\n\u003c/g>\n\u003ctext x=\"817\" y=\"484\" text-anchor=\"middle\" font-size=\"25\" font-weight=\"400\">ifun\u003c/text>\n\u003cg id=\"cond-fun\">\n\u003cpath d=\"M817 497 L817 539\" stroke=\"#111111\" fill=\"none\" stroke-width=\"2.6\" stroke-dasharray=\"9 6\"/>\n\u003cpolygon points=\"817,548 823,537 811,537\"/>\n\u003c/g>\n\u003cg id=\"current-cc\">\n\u003cpath d=\"M673 598 L752 598\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"762,598 750,592 750,604\"/>\n\u003c/g>\n\u003ctext x=\"717.5\" y=\"580\" text-anchor=\"middle\" font-size=\"25\" font-weight=\"700\">CC\u003c/text>\n\u003cg id=\"cond-result\">\n\u003cpath d=\"M872 598 L970 598\" stroke=\"#111111\" fill=\"none\" stroke-width=\"2.6\" stroke-dasharray=\"9 6\"/>\n\u003cpolygon points=\"979,598 968,592 968,604\"/>\n\u003c/g>\n\u003ctext x=\"925.5\" y=\"579\" text-anchor=\"middle\" font-size=\"24\" font-weight=\"700\">Cnd\u003c/text>\n\u003c/g>\n\u003c/svg>\n","\u003csvg xmlns=\"http://www.w3.org/2000/svg\" width=\"1158\" height=\"632\" viewBox=\"0 0 1158 632\" role=\"img\" aria-labelledby=\"name description\">\n\u003ctitle id=\"name\">Y86-64 SEQ · Memory\u003c/title>\n\u003cdesc id=\"description\">selAddr 对 popq、ret 选择 valA，其他访存选 valE。写内存时，call 选 valP，pushq 和 rmmovq 选 valA。mrmovq、popq 和 ret 读内存。两个使能都为零时不访问数据内存。状态逻辑优先处理取指或数据地址错误，其次为非法指令、停机、正常。 黑色实线为数据和寄存器编号，虚线为控制或状态信号。同名端点共享信号。sel 函数表示组合选择逻辑，未指定编码。三角形时钟端在上升沿触发。\u003c/desc>\n\u003cmetadata>Reference: Bryant &amp; O’Hallaron, CS:APP 3e, §4.3, seq-std.hcl (https://csapp.cs.cmu.edu/3e/waside/waside-hcl.pdf#page=6). Original schematic. Selector names are diagram notation.\u003c/metadata>\n\u003crect width=\"1158\" height=\"632\" fill=\"#fff\"/>\n\u003cg fill=\"#111111\" font-family=\"Consolas, DejaVu Sans Mono, Liberation Mono, monospace\" font-size=\"27\" stroke-linejoin=\"miter\">\n\u003cg id=\"addr-mux\">\n\u003cpolygon points=\"170,105 278,129 278,231 170,255\" fill=\"#fff\" stroke=\"#111111\" stroke-width=\"3\"/>\n\u003ctext x=\"224\" y=\"189\" text-anchor=\"middle\" font-size=\"30\" font-weight=\"700\">MUX\u003c/text>\n\u003ctext x=\"98\" y=\"156\" text-anchor=\"end\" font-size=\"27\" font-weight=\"400\">valE\u003c/text>\n\u003cg id=\"addr-mux-in0\">\n\u003cpath d=\"M111 148 L160 148\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"170,148 158,142 158,154\"/>\n\u003c/g>\n\u003ctext x=\"98\" y=\"220\" text-anchor=\"end\" font-size=\"27\" font-weight=\"400\">valA\u003c/text>\n\u003cg id=\"addr-mux-in1\">\n\u003cpath d=\"M111 212 L160 212\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"170,212 158,206 158,218\"/>\n\u003c/g>\n\u003ctext x=\"224\" y=\"54\" text-anchor=\"middle\" font-size=\"25\" font-weight=\"400\">selAddr(icode)\u003c/text>\n\u003cg id=\"addr-mux-select\">\n\u003cpath d=\"M224 67 L224 108\" stroke=\"#111111\" fill=\"none\" stroke-width=\"2.6\" stroke-dasharray=\"9 6\"/>\n\u003cpolygon points=\"224,117 230,106 218,106\"/>\n\u003c/g>\n\u003c/g>\n\u003cg id=\"data-mux\">\n\u003cpolygon points=\"170,362 278,386 278,488 170,512\" fill=\"#fff\" stroke=\"#111111\" stroke-width=\"3\"/>\n\u003ctext x=\"224\" y=\"446\" text-anchor=\"middle\" font-size=\"30\" font-weight=\"700\">MUX\u003c/text>\n\u003ctext x=\"98\" y=\"413\" text-anchor=\"end\" font-size=\"27\" font-weight=\"400\">valA\u003c/text>\n\u003cg id=\"data-mux-in0\">\n\u003cpath d=\"M111 405 L160 405\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"170,405 158,399 158,411\"/>\n\u003c/g>\n\u003ctext x=\"98\" y=\"477\" text-anchor=\"end\" font-size=\"27\" font-weight=\"400\">valP\u003c/text>\n\u003cg id=\"data-mux-in1\">\n\u003cpath d=\"M111 469 L160 469\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"170,469 158,463 158,475\"/>\n\u003c/g>\n\u003ctext x=\"224\" y=\"579\" text-anchor=\"middle\" font-size=\"25\" font-weight=\"400\">selData(icode)\u003c/text>\n\u003cg id=\"data-mux-select\">\n\u003cpath d=\"M224 550 L224 509\" stroke=\"#111111\" fill=\"none\" stroke-width=\"2.6\" stroke-dasharray=\"9 6\"/>\n\u003cpolygon points=\"224,500 218,511 230,511\"/>\n\u003c/g>\n\u003c/g>\n\u003cg id=\"data-memory\">\n\u003crect x=\"490\" y=\"117\" width=\"213\" height=\"388\" fill=\"#fff\" stroke=\"#111111\" stroke-width=\"3\"/>\n\u003ctext x=\"596.5\" y=\"301\" text-anchor=\"middle\" font-size=\"31\" font-weight=\"700\">Data\u003c/text>\n\u003ctext x=\"596.5\" y=\"339\" text-anchor=\"middle\" font-size=\"31\" font-weight=\"700\">memory\u003c/text>\n\u003c/g>\n\u003cg id=\"mem-addr\">\n\u003cpath d=\"M278 180 L480 180\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"490,180 478,174 478,186\"/>\n\u003c/g>\n\u003ctext x=\"384\" y=\"162\" text-anchor=\"middle\" font-size=\"28\" font-weight=\"700\">mem_addr\u003c/text>\n\u003cg id=\"mem-data\">\n\u003cpath d=\"M278 437 L480 437\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"490,437 478,431 478,443\"/>\n\u003c/g>\n\u003ctext x=\"384\" y=\"419\" text-anchor=\"middle\" font-size=\"28\" font-weight=\"700\">mem_data\u003c/text>\n\u003ctext x=\"596\" y=\"48\" text-anchor=\"middle\" font-size=\"25\" font-weight=\"400\">mem_read(icode)\u003c/text>\n\u003cg id=\"read-enable\">\n\u003cpath d=\"M596 61 L596 108\" stroke=\"#111111\" fill=\"none\" stroke-width=\"2.6\" stroke-dasharray=\"9 6\"/>\n\u003cpolygon points=\"596,117 602,106 590,106\"/>\n\u003c/g>\n\u003cg id=\"write-enable\">\n\u003cpath d=\"M533 570 L533 514\" stroke=\"#111111\" fill=\"none\" stroke-width=\"2.6\" stroke-dasharray=\"9 6\"/>\n\u003cpolygon points=\"533,505 527,516 539,516\"/>\n\u003c/g>\n\u003ctext x=\"492\" y=\"599\" text-anchor=\"middle\" font-size=\"25\" font-weight=\"400\">mem_write(icode)\u003c/text>\n\u003cg id=\"clock\">\n\u003cpath d=\"M655 505 L666 492 L677 505\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cg id=\"clk\">\n\u003cpath d=\"M666 572 L666 505\" stroke=\"#111111\" fill=\"none\" stroke-width=\"2.6\" stroke-dasharray=\"9 6\"/>\n\u003c/g>\n\u003ctext x=\"666\" y=\"598\" text-anchor=\"middle\" font-size=\"24\" font-weight=\"400\">clk\u003c/text>\n\u003c/g>\n\u003cg id=\"valM\">\n\u003cpath d=\"M703 180 L1122 180\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"1132,180 1120,174 1120,186\"/>\n\u003c/g>\n\u003ctext x=\"917.5\" y=\"162\" text-anchor=\"middle\" font-size=\"28\" font-weight=\"700\">valM\u003c/text>\n\u003cg id=\"dmem-error\">\n\u003cpath d=\"M703 362 L905 362\" stroke=\"#111111\" fill=\"none\" stroke-width=\"2.6\" stroke-dasharray=\"9 6\"/>\n\u003cpolygon points=\"914,362 903,356 903,368\"/>\n\u003c/g>\n\u003ctext x=\"808.5\" y=\"344\" text-anchor=\"middle\" font-size=\"25\" font-weight=\"700\">dmem_error\u003c/text>\n\u003cg id=\"status\">\n\u003crect x=\"914\" y=\"308\" width=\"117\" height=\"171\" fill=\"#fff\" stroke=\"#111111\" stroke-width=\"3\"/>\n\u003ctext x=\"972.5\" y=\"401.5\" text-anchor=\"middle\" font-size=\"26\" font-weight=\"700\">Status\u003c/text>\n\u003c/g>\n\u003ctext x=\"972\" y=\"243\" text-anchor=\"middle\" font-size=\"25\" font-weight=\"400\">imem_error\u003c/text>\n\u003cg id=\"imem-error\">\n\u003cpath d=\"M972 256 L972 299\" stroke=\"#111111\" fill=\"none\" stroke-width=\"2.6\" stroke-dasharray=\"9 6\"/>\n\u003cpolygon points=\"972,308 978,297 966,297\"/>\n\u003c/g>\n\u003ctext x=\"868\" y=\"438\" text-anchor=\"end\" font-size=\"23\" font-weight=\"400\">instr_valid\u003c/text>\n\u003cg id=\"instr-valid\">\n\u003cpath d=\"M881 431 L905 431\" stroke=\"#111111\" fill=\"none\" stroke-width=\"2.6\" stroke-dasharray=\"9 6\"/>\n\u003cpolygon points=\"914,431 903,425 903,437\"/>\n\u003c/g>\n\u003ctext x=\"972\" y=\"560\" text-anchor=\"middle\" font-size=\"25\" font-weight=\"400\">icode\u003c/text>\n\u003cg id=\"status-icode\">\n\u003cpath d=\"M972 531 L972 488\" stroke=\"#111111\" fill=\"none\" stroke-width=\"2.6\" stroke-dasharray=\"9 6\"/>\n\u003cpolygon points=\"972,479 966,490 978,490\"/>\n\u003c/g>\n\u003cg id=\"status-output\">\n\u003cpath d=\"M1031 393 L1123 393\" stroke=\"#111111\" fill=\"none\" stroke-width=\"2.6\" stroke-dasharray=\"9 6\"/>\n\u003cpolygon points=\"1132,393 1121,387 1121,399\"/>\n\u003c/g>\n\u003ctext x=\"1081.5\" y=\"374\" text-anchor=\"middle\" font-size=\"24\" font-weight=\"700\">Stat\u003c/text>\n\u003c/g>\n\u003c/svg>\n","\u003csvg xmlns=\"http://www.w3.org/2000/svg\" width=\"850\" height=\"636\" viewBox=\"0 0 850 636\" role=\"img\" aria-labelledby=\"name description\">\n\u003ctitle id=\"name\">Y86-64 SEQ · Write Back\u003c/title>\n\u003cdesc id=\"description\">与 Decode 共用寄存器文件。dstE 对 irmovq、OPq 和条件成立的 rrmovq/cmovXX 选 rB，对 pushq、popq、call、ret 选 RRSP，其他情况选 RNONE。dstM 只对 mrmovq、popq 选 rA。RNONE 不写入。双端口写同一个有效目标时 M 端优先，popq %rsp 保留 valM。 黑色实线为数据和寄存器编号，虚线为控制或状态信号。同名端点共享信号。sel 函数表示组合选择逻辑，未指定编码。三角形时钟端在上升沿触发。\u003c/desc>\n\u003cmetadata>Reference: Bryant &amp; O’Hallaron, CS:APP 3e, §4.3, seq-std.hcl (https://csapp.cs.cmu.edu/3e/waside/waside-hcl.pdf#page=6). Original schematic. Selector names are diagram notation.\u003c/metadata>\n\u003crect width=\"850\" height=\"636\" fill=\"#fff\"/>\n\u003cg fill=\"#111111\" font-family=\"Consolas, DejaVu Sans Mono, Liberation Mono, monospace\" font-size=\"27\" stroke-linejoin=\"miter\">\n\u003cg id=\"dstE-mux\">\n\u003cpolygon points=\"190,92 298,116 298,264 190,288\" fill=\"#fff\" stroke=\"#111111\" stroke-width=\"3\"/>\n\u003ctext x=\"244\" y=\"199\" text-anchor=\"middle\" font-size=\"30\" font-weight=\"700\">MUX\u003c/text>\n\u003ctext x=\"118\" y=\"136\" text-anchor=\"end\" font-size=\"27\" font-weight=\"400\">rB\u003c/text>\n\u003cg id=\"dstE-mux-in0\">\n\u003cpath d=\"M131 128 L180 128\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"190,128 178,122 178,134\"/>\n\u003c/g>\n\u003ctext x=\"118\" y=\"198\" text-anchor=\"end\" font-size=\"27\" font-weight=\"400\">RRSP\u003c/text>\n\u003cg id=\"dstE-mux-in1\">\n\u003cpath d=\"M131 190 L180 190\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"190,190 178,184 178,196\"/>\n\u003c/g>\n\u003ctext x=\"118\" y=\"260\" text-anchor=\"end\" font-size=\"27\" font-weight=\"400\">RNONE\u003c/text>\n\u003cg id=\"dstE-mux-in2\">\n\u003cpath d=\"M131 252 L180 252\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"190,252 178,246 178,258\"/>\n\u003c/g>\n\u003ctext x=\"244\" y=\"41\" text-anchor=\"middle\" font-size=\"25\" font-weight=\"400\">selE(icode, Cnd)\u003c/text>\n\u003cg id=\"dstE-mux-select\">\n\u003cpath d=\"M244 54 L244 95\" stroke=\"#111111\" fill=\"none\" stroke-width=\"2.6\" stroke-dasharray=\"9 6\"/>\n\u003cpolygon points=\"244,104 250,93 238,93\"/>\n\u003c/g>\n\u003c/g>\n\u003cg id=\"dstM-mux\">\n\u003cpolygon points=\"190,391 298,415 298,517 190,541\" fill=\"#fff\" stroke=\"#111111\" stroke-width=\"3\"/>\n\u003ctext x=\"244\" y=\"475\" text-anchor=\"middle\" font-size=\"30\" font-weight=\"700\">MUX\u003c/text>\n\u003ctext x=\"118\" y=\"442\" text-anchor=\"end\" font-size=\"27\" font-weight=\"400\">rA\u003c/text>\n\u003cg id=\"dstM-mux-in0\">\n\u003cpath d=\"M131 434 L180 434\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"190,434 178,428 178,440\"/>\n\u003c/g>\n\u003ctext x=\"118\" y=\"506\" text-anchor=\"end\" font-size=\"27\" font-weight=\"400\">RNONE\u003c/text>\n\u003cg id=\"dstM-mux-in1\">\n\u003cpath d=\"M131 498 L180 498\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"190,498 178,492 178,504\"/>\n\u003c/g>\n\u003ctext x=\"244\" y=\"608\" text-anchor=\"middle\" font-size=\"25\" font-weight=\"400\">selM(icode)\u003c/text>\n\u003cg id=\"dstM-mux-select\">\n\u003cpath d=\"M244 579 L244 538\" stroke=\"#111111\" fill=\"none\" stroke-width=\"2.6\" stroke-dasharray=\"9 6\"/>\n\u003cpolygon points=\"244,529 238,540 250,540\"/>\n\u003c/g>\n\u003c/g>\n\u003cg id=\"register-file\">\n\u003crect x=\"514\" y=\"102\" width=\"289\" height=\"443\" fill=\"#fff\" stroke=\"#111111\" stroke-width=\"3\"/>\n\u003ctext x=\"658.5\" y=\"332.5\" text-anchor=\"middle\" font-size=\"30\" font-weight=\"700\">Register file\u003c/text>\n\u003c/g>\n\u003cg id=\"dstE\">\n\u003cpath d=\"M298 190 L504 190\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"514,190 502,184 502,196\"/>\n\u003c/g>\n\u003ctext x=\"406\" y=\"172\" text-anchor=\"middle\" font-size=\"28\" font-weight=\"700\">dstE\u003c/text>\n\u003cg id=\"dstM\">\n\u003cpath d=\"M298 466 L504 466\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"514,466 502,460 502,472\"/>\n\u003c/g>\n\u003ctext x=\"406\" y=\"448\" text-anchor=\"middle\" font-size=\"28\" font-weight=\"700\">dstM\u003c/text>\n\u003ctext x=\"397\" y=\"259\" text-anchor=\"end\" font-size=\"27\" font-weight=\"400\">valE\u003c/text>\n\u003cg id=\"valE\">\n\u003cpath d=\"M410 251 L504 251\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"514,251 502,245 502,257\"/>\n\u003c/g>\n\u003ctext x=\"397\" y=\"413\" text-anchor=\"end\" font-size=\"27\" font-weight=\"400\">valM\u003c/text>\n\u003cg id=\"valM\">\n\u003cpath d=\"M410 405 L504 405\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"514,405 502,399 502,411\"/>\n\u003c/g>\n\u003ctext x=\"658\" y=\"227\" text-anchor=\"middle\" font-size=\"27\" font-weight=\"400\">Write E\u003c/text>\n\u003ctext x=\"658\" y=\"443\" text-anchor=\"middle\" font-size=\"27\" font-weight=\"400\">Write M\u003c/text>\n\u003ctext x=\"658\" y=\"502\" text-anchor=\"middle\" font-size=\"23\" font-weight=\"400\">M wins on match\u003c/text>\n\u003cg id=\"clock\">\n\u003cpath d=\"M647 545 L658 532 L669 545\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cg id=\"clk\">\n\u003cpath d=\"M658 584 L658 545\" stroke=\"#111111\" fill=\"none\" stroke-width=\"2.6\" stroke-dasharray=\"9 6\"/>\n\u003c/g>\n\u003ctext x=\"658\" y=\"610\" text-anchor=\"middle\" font-size=\"24\" font-weight=\"400\">clk\u003c/text>\n\u003c/g>\n\u003c/g>\n\u003c/svg>\n","\u003csvg xmlns=\"http://www.w3.org/2000/svg\" width=\"812\" height=\"398\" viewBox=\"0 0 812 398\" role=\"img\" aria-labelledby=\"name description\">\n\u003ctitle id=\"name\">Y86-64 SEQ · Update PC\u003c/title>\n\u003cdesc id=\"description\">selPC 为 call 及 Cnd 为真的 jXX 选 valC，为 ret 选 valM，其他指令选 valP。new_pc 是组合输出，pc 为当前 PC 寄存器输出，供 Fetch 使用。 黑色实线为数据和寄存器编号，虚线为控制或状态信号。同名端点共享信号。sel 函数表示组合选择逻辑，未指定编码。三角形时钟端在上升沿触发。\u003c/desc>\n\u003cmetadata>Reference: Bryant &amp; O’Hallaron, CS:APP 3e, §4.3, seq-std.hcl (https://csapp.cs.cmu.edu/3e/waside/waside-hcl.pdf#page=6). Original schematic. Selector names are diagram notation.\u003c/metadata>\n\u003crect width=\"812\" height=\"398\" fill=\"#fff\"/>\n\u003cg fill=\"#111111\" font-family=\"Consolas, DejaVu Sans Mono, Liberation Mono, monospace\" font-size=\"27\" stroke-linejoin=\"miter\">\n\u003cg id=\"pc-mux\">\n\u003cpolygon points=\"160,94 268,118 268,306 160,330\" fill=\"#fff\" stroke=\"#111111\" stroke-width=\"3\"/>\n\u003ctext x=\"214\" y=\"221\" text-anchor=\"middle\" font-size=\"30\" font-weight=\"700\">MUX\u003c/text>\n\u003ctext x=\"88\" y=\"146\" text-anchor=\"end\" font-size=\"27\" font-weight=\"400\">valP\u003c/text>\n\u003cg id=\"pc-mux-in0\">\n\u003cpath d=\"M101 138 L150 138\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"160,138 148,132 148,144\"/>\n\u003c/g>\n\u003ctext x=\"88\" y=\"220\" text-anchor=\"end\" font-size=\"27\" font-weight=\"400\">valC\u003c/text>\n\u003cg id=\"pc-mux-in1\">\n\u003cpath d=\"M101 212 L150 212\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"160,212 148,206 148,218\"/>\n\u003c/g>\n\u003ctext x=\"88\" y=\"294\" text-anchor=\"end\" font-size=\"27\" font-weight=\"400\">valM\u003c/text>\n\u003cg id=\"pc-mux-in2\">\n\u003cpath d=\"M101 286 L150 286\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"160,286 148,280 148,292\"/>\n\u003c/g>\n\u003ctext x=\"214\" y=\"43\" text-anchor=\"middle\" font-size=\"25\" font-weight=\"400\">selPC(icode, Cnd)\u003c/text>\n\u003cg id=\"pc-mux-select\">\n\u003cpath d=\"M214 56 L214 97\" stroke=\"#111111\" fill=\"none\" stroke-width=\"2.6\" stroke-dasharray=\"9 6\"/>\n\u003cpolygon points=\"214,106 220,95 208,95\"/>\n\u003c/g>\n\u003c/g>\n\u003cg id=\"next-pc\">\n\u003cpath d=\"M268 212 L480 212\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"490,212 478,206 478,218\"/>\n\u003c/g>\n\u003ctext x=\"379\" y=\"194\" text-anchor=\"middle\" font-size=\"28\" font-weight=\"700\">new_pc\u003c/text>\n\u003cg id=\"pc-register\">\n\u003crect x=\"490\" y=\"143\" width=\"150\" height=\"138\" fill=\"#fff\" stroke=\"#111111\" stroke-width=\"3\"/>\n\u003ctext x=\"565\" y=\"223\" text-anchor=\"middle\" font-size=\"35\" font-weight=\"700\">PC\u003c/text>\n\u003c/g>\n\u003cg id=\"clock\">\n\u003cpath d=\"M554 281 L565 268 L576 281\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cg id=\"clk\">\n\u003cpath d=\"M565 333 L565 281\" stroke=\"#111111\" fill=\"none\" stroke-width=\"2.6\" stroke-dasharray=\"9 6\"/>\n\u003c/g>\n\u003ctext x=\"565\" y=\"359\" text-anchor=\"middle\" font-size=\"24\" font-weight=\"400\">clk\u003c/text>\n\u003c/g>\n\u003cg id=\"pc\">\n\u003cpath d=\"M640 212 L775 212\" stroke=\"#111111\" fill=\"none\" stroke-width=\"3\"/>\n\u003cpolygon points=\"785,212 773,206 773,218\"/>\n\u003c/g>\n\u003ctext x=\"712.5\" y=\"194\" text-anchor=\"middle\" font-size=\"28\" font-weight=\"700\">pc\u003c/text>\n\u003c/g>\n\u003c/svg>\n"],"deps":[["Update PC","Fetch","pc"],["Fetch","Update PC","valP"],["Fetch","Memory","valP"],["Fetch","Update PC","valC"],["Fetch","Decode","rA, rB"],["Fetch","Execute","valC"],["Fetch","Write Back","rA, rB"],["Decode","Execute","valA, valB"],["Decode","Memory","valA"],["Execute","Memory","valE"],["Execute","Write Back","valE"],["Memory","Write Back","valM"],["Memory","Update PC","valM"]]};
+const $=id=>document.getElementById(id);
+const {steps,states,names,listing}=data;
+const stages=['Fetch','Decode','Execute','Memory','Write Back','Update PC'];
+const statusText=['','AOK','HLT','ADR','INS'];
+const hex=(n,d=1)=>'0x'+Number(n).toString(16).toUpperCase().padStart(d,'0');
+const addr=n=>hex(n,3), reg=n=>n===15?'RNONE':'%'+names[n];
+const safe=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const blue='#095bb5',inactive='#b2bbc5',ink='#111417';
+let index=0,stage=-1,timer=null;
+
+
+// The C driver supplies all architectural values. These rules only map
+// valid trace fields to SEQ input ports and wires, with no state writes.
+function inspectStep(t){
+ const {i,f}=t, has=k=>Object.hasOwn(t,k),is=(...ids)=>ids.includes(i);
+ const halt=i===0, op=i===6, branch=i===7, stack=is(8,9,10,11);
+ const srcA=has('A')?(is(9,11)?4:t.a):15, srcB=has('B')?(stack?4:t.b):15;
+ const dstE=stack?4:op||i===3||(i===2&&t.cnd)?t.b:15, dstM=is(5,11)?t.a:15;
+ const A=stack?(is(8,10)?'−8':'8'):is(2,6)?t.A:t.C;
+ const B=t.B??'0x0', fun=op?f:0;
+ const read=has('M'),write=is(4,8,10),access=read||write;
+ const address=access?(is(9,11)?t.A:t.E):null,datum=write?(i===8?t.P:t.A):null;
+ const psel=halt?-1:i===9?2:(i===8||branch&&t.cnd)?1:0;
+ const live=stages.map(()=>new Set());
+ const add=(k,str)=>str.split(' ').forEach(x=>live[k].add(x));
+ function mux(k,id,n){add(k,id+' '+id+'-select '+id+'-in'+n)}
+ add(0,'instruction-memory pc byte0 byte0-mux first-byte split icode ifun opcode-valid valid instr-valid');
+ if(!halt)add(0,'pc-to-increment pc-increment need-regids-inc need-valC valP');
+ if(has('a')||has('C'))add(0,'align bytes1-9 need-regids');
+ if(has('a'))add(0,'rA-rB');
+ if(has('C'))add(0,'valC');
+ if(!halt){
+  if(srcA!==15)mux(1,'srcA-mux',is(9,11)?1:0);
+  if(srcB!==15)mux(1,'srcB-mux',stack?1:0);
+  if(has('A')) add(1,'srcA register-file valA');
+  if(has('B')) add(1,'srcB register-file valB');
+  if(has('E')){
+   mux(2,'aluB-mux',has('B')?1:0);
+   mux(2,'aluA-mux',is(2,6)?3:is(8,10)?1:is(9,11)?2:0);
+   mux(2,'alufun-mux',op?0:1);add(2,'alu aluB aluA alufun valE');
+  }
+  if(op)add(2,'cc-enable cc-data clock clk cc-register');
+  if(has('cnd'))add(2,'condition cond-fun cond-result');
+  if(has('cnd')&&f!==0)add(2,'cc-register current-cc');
+  if(access){
+    mux(3,'addr-mux',is(9,11)?1:0);add(3,'data-memory mem-addr');
+    if(read)add(3,'valM read-enable');
+    if(write){mux(3,'data-mux',i===8?1:0);add(3,'mem-data write-enable clk clock')}
+  }
+  if(access)add(3,'status status-output instr-valid status-icode');
+  if(dstE!==15)mux(4,'dstE-mux',stack?1:0);
+  if(dstM!==15)mux(4,'dstM-mux',0);
+  if(dstE!==15)add(4,'dstE valE register-file clock clk');
+  if(dstM!==15)add(4,'dstM valM register-file clock clk');
+  mux(5,'pc-mux',psel); add(5,'next-pc pc-register clk clock pc');
+ }
+ const dep={
+  '50':true, '05P':psel===0,'03':i===8,'05C':psel===1,
+  '01':is(2,4,5,6,10),'02':is(3,4,5),
+  '04':has('a')&&(is(3,5,6,11)||i===2&&t.cnd),
+  '12':has('B')||i===2,'13':is(4,9,10,11),'23':is(4,5,8,10),
+  '24':dstE!==15,'34':dstM!==15,'35':i===9
+ };
+ const link=data.deps.map(([from,to,v])=>{
+  const x=stages.indexOf(from), y=stages.indexOf(to), k=''+x+y+(x===0&&y===5?v.slice(-1):'');
+  let label=v;
+  if(k==='01'&&dep[k])label=is(2,10)?'rA':i===5?'rB':'rA, rB';
+  if(k==='04'&&dep[k])label=dstM!==15?'rA':'rB';
+  if(k==='12'&&dep[k])label=op?'valA, valB':i===2?'valA':'valB';
+  return {k,label,active:!!dep[k]};
+ });
+ return {live,link,access,address,datum,srcA,srcB,dstE,dstM,psel,read,write,halt,op,branch,fun,A,B};
+}
+
+
+// One continuous circuit for the overview. The small symbols use the same
+// signal IDs as their expanded counterparts, without scaling six screenshots.
+
+function overview(m,t){
+ const nodes=[[12,270,204,228],[319,104,230,146],[319,305,230,192],[651,305,198,192],[319,553,230,145],[939,305,149,192]];
+ const routes={
+ '50':['M1058 305V28H49V270',565,21],
+ '05P':['M167 270V72H985V305',335,64],
+ '03':['M752 72V305',792,148],
+ '05C':['M84 498V737H1011V497',736,729],
+ '01':['M216 321H264V178H319',264,164],
+ '02':['M216 401H319',266,391],
+ '04':['M216 461H264V628H319',264,655],
+ '12':['M434 250V305',508,283],
+ '13':['M549 178H600V342H651',599,165],
+ '23':['M549 401H651',600,390],
+ '24':['M434 497V553',477,532],
+ '34':['M651 461H600V625H549',600,648],
+ '35':['M849 401H939',894,390]
+ };
+ const svgText=(x,y,s,c,size=20,bold=600)=>'<text x="'+x+'" y="'+y+'" text-anchor="middle" font-size="'+size+'" font-weight="'+bold+'" fill="'+c+'">'+safe(s)+'</text>';
+ const arrow=(d,c,width=3,tip='tip',extra='')=>'<path d="'+d+'" stroke="'+c+'" stroke-width="'+width+'" fill="none" stroke-linejoin="round" '+(tip?'marker-end="url(#'+tip+c.slice(1)+')"':'')+' '+extra+'/>';
+ let s='<svg viewBox="0 0 1100 756" role="group" aria-label="六阶段数据通路"><defs>';
+ for(let c of [inactive,blue])for(let tip of ['tip','sm']){
+ const k=tip==='tip'?12:6;
+ s+='<marker id="'+tip+c.slice(1)+'" viewBox="0 0 10 10" markerUnits="userSpaceOnUse" markerWidth="'+k+'" markerHeight="'+k+'" refX="9" refY="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="'+c+'"/></marker>'
+ }
+ s+='</defs>';
+ for(const {k,label,active} of m.link){
+  const [d,tx,ty]=routes[k],col=blue;
+  const color=active?col:inactive;
+  s+='<g data-dep="'+k+'" data-live="'+active+'">'+arrow(d,color,active?3.7:2.1);
+  if(k==='03'&&active)s+=arrow('M167 270V72H752',blue,3.7,'');
+  if(k==='03')s+='<circle cx="752" cy="72" r="4.2" fill="'+(t.i===8||m.psel===0?blue:inactive)+'"/>';
+  const v=k==='50'?addr(states[index].pc):k==='05P'&&t.P?addr(t.P):k==='05C'&&t.C?addr(t.C):null;
+  s+=svgText(tx,ty,label+(active&&v?'  '+v:''),active?col:'#89939e',22,active?700:500)+'</g>';
+ }
+ if(m.branch){
+  s+='<path d="M549 470H572V530H966V497" stroke="white" fill="none" stroke-width="8"/>';
+  s+=arrow('M549 470H572V530H966V497',blue,3.5,'tip','stroke-dasharray="8 5"');
+  s+=svgText(754,557,'Cnd = '+t.cnd,blue,21,700)
+ }
+ for(let [i,[x,y,w,h]] of nodes.entries()){
+  const active=m.live[i],c=blue,used=[true,'A'in t||'B'in t,'E'in t||'cnd'in t,m.access,m.dstE!==15||m.dstM!==15,!m.halt][i];
+  const live=id=>active.has(id),color=id=>live(id)?c:inactive;
+  const rect=(id,x,y,w,h,l,fs=16)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" stroke="'+color(id)+'" stroke-width="2" fill="white"/>'+l.split('/').map((q,j,a)=>svgText(x+w/2,y+h/2+fs*.33+(j-(a.length-1)/2)*(fs+3),q,color(id),fs,700)).join('');
+  const path=(id,d,ctrl=false)=>arrow(d,color(id),live(id)?2.8:1.8,'sm',ctrl?'stroke-dasharray="4 3"':'');
+  const mux=(id,X,Y,count=2,H=40,W=44)=>{
+   let r='<path d="M'+X+' '+(Y-H/2)+'l'+W+' 7v'+(H-14)+'l-'+W+' 7Z" stroke="'+color(id)+'" fill="white" stroke-width="2"/>'+svgText(X+W/2,Y+5,'MUX',color(id),18);
+   for(let j=0;j<count;j++){const u=Y+(j-(count-1)/2)*(H-16)/(count-1);
+   r+=path(id+'-in'+j,'M'+(X-18)+' '+u+'h18')}
+   return r;
+  };
+  s+='<g data-stage="'+i+'" class="view-stage" tabindex="0" role="button" aria-label="放大 '+stages[i]+'" transform="translate('+x+' '+y+')"><title>放大 '+stages[i]+'</title>';
+  s+='<rect class="enclosure" rx="6" width="'+w+'" height="'+h+'" stroke="'+(used?c:inactive)+'" stroke-width="'+(used?2.6:1.6)+'" fill="white"/>';
+  s+=svgText(w/2,29,stages[i],used?c:ink,25,700);
+  if(i===0){
+   s+=rect('instruction-memory',16,66,60,74,'I-MEM',18)+rect('split',115,47,72,34,'Split',18)+rect('align',115,108,72,34,'Align',18)+rect('pc-increment',62,173,125,37,'PC Inc.',19);
+   s+=path('byte0','M76 84H94V64H115')+path('bytes1-9','M76 125H115')+path('need-regids','M151 81V108',true)+path('pc','M0 100H16')+path('pc-to-increment','M9 100V191H62')+path('need-valC','M187 65H196V191H187',true);
+  }else if(i===1||i===4){
+   const read=i===1, left=read?'srcA':'dstE',right=read?'srcB':'dstM';
+   s+=mux(left+'-mux',32,64,3,43)+mux(right+'-mux',32,117,read?3:2,43);
+   s+=rect('register-file',125,47,84,84,'Reg/file',20);
+   s+=path(left,'M76 64H125')+path(right,'M76 117H125');
+   s+=read?path('valA','M209 64H226')+path('valB','M209 117H226'):path('valE','M90 81H125')+path('valM','M90 100H125');
+  }else if(i===2){
+   s+=mux('aluB-mux',27,76,2,41)+mux('aluA-mux',27,144,4,66);
+   s+=mux('alufun-mux',126,57,2,36);
+   s+=rect('alu',113,91,70,47,'ALU',22)+rect('cc-register',113,151,40,28,'CC',18)+rect('condition',171,151,50,28,'Cond',17);
+   s+=path('aluB','M71 76H91V104H113')+path('aluA','M71 144H91V125H113')+path('alufun','M170 57H190V81H156V91',true)+path('valE','M183 114H220')+path('cc-data','M133 138V151')+path('current-cc','M153 165H171')+path('cond-result','M221 165H230',true);
+  }else if(i===3){
+   s+=mux('addr-mux',29,76,2,48)+mux('data-mux',29,146,2,48);
+   s+=rect('data-memory',103,57,73,106,'D-MEM',20);
+   s+=path('mem-addr','M73 76H103')+path('mem-data','M73 146H103')+path('read-enable','M139 39V57',true)+path('write-enable','M139 181V163',true)+path('valM','M176 108H193');
+  }else{
+   s+=mux('pc-mux',24,111,3,82,42)+rect('pc-register',94,88,42,46,'PC',20)+path('next-pc','M66 111H94')+path('pc-mux-select',m.branch?'M27 192V166H45V149':'M45 45V73',true);
+  }
+  s+='</g>';
+ }
+ return s+'</svg>';
+}
+
+// Fit the vertical spacing to the taller, toolbar-free canvas. Keep the
+// typography undistorted, even when the distance between wires increases.
+function fitCircuit(svg,maxStretch){
+ const box=svg.viewBox.baseVal;
+ const f=Math.max(1,Math.min(maxStretch,box.width/box.height*svg.clientHeight/svg.clientWidth));
+ const group=document.createElementNS(svg.namespaceURI,'g');
+ for(const child of [...svg.children]){
+  if(!['title','desc','defs','metadata'].includes(child.localName))group.append(child);
+ }
+ group.setAttribute('transform','scale(1 '+f+')');
+ svg.append(group);
+ for(const text of group.querySelectorAll('text')){
+   const y=Number(text.getAttribute('y'));
+   text.setAttribute('transform','translate(0 '+y+') scale(1 '+(1/f)+') translate(0 '+(-y)+')');
+ }
+ svg.setAttribute('viewBox',[box.x,box.y,box.width,box.height*f].join(' '));
+}
+
+
+// The diagrams are embedded unchanged by build.py. Attach values only to
+// the signal which supplied them on this particular instruction.
+function detail(m,t,b,a){
+ const host=$('viewport');
+ host.innerHTML=data.svgs[stage];
+ const svg=host.querySelector('svg'),live=m.live[stage];
+ svg.removeAttribute('width');svg.removeAttribute('height');
+ const port={'Read A':'valA','Read B':'valB','Write E':'dstE','Write M':'dstM','M wins on match':'conflict'};
+ const labels=new Map();
+ for(const el of svg.querySelectorAll('g text,g rect,g polygon,g path,g circle')){
+  let id=el.parentElement.id;
+  const txt=el.textContent,next=el.nextElementSibling?.id,prev=el.previousElementSibling?.id;
+  if(el.localName==='text'){
+   if(port[txt])id=port[txt];
+   else if(next&&(/-in\d|-select$/.test(next)||['cc-enable','cond-fun','need-regids','need-valC','read-enable'].includes(next)))id=next;
+   else if(!id)id=prev||next;
+   if(stage===0&&txt==='pc')id=prev==='pc'?'pc':'pc-to-increment';
+   if(stage===3)id=({'mem_write(icode)':'write-enable','mem_read(icode)':'read-enable','imem_error':'imem-error','instr_valid':'instr-valid','icode':'status-icode','valM':'valM','Stat':'status-output'})[txt]||id;
+   if(stage===4&&/^(val|dst)[EM]$/.test(txt))id=txt;
+   labels.set(id,el);
+  }
+  if(el.localName==='circle')id=el.previousElementSibling.id;
+  const on=live.has(id),col=on?blue:inactive;
+  if(el.hasAttribute('stroke'))el.setAttribute('stroke',col);
+  if(el.localName==='text'){
+   el.setAttribute('fill',on?blue:'#909aa5');
+   if(on)el.setAttribute('font-weight',700);
+  }else if(el.getAttribute('fill')!=='#fff'&&el.localName!=='path')el.setAttribute('fill',col);
+  if(on&&el.localName==='path')el.setAttribute('stroke-width',4.2);
+  el.dataset.on=+on;
+ }
+ // Scope imported names (in particular pc and status) to the diagram.
+ for(const node of svg.querySelectorAll('[id]'))node.id='seq-'+node.id;
+ svg.setAttribute('aria-labelledby','seq-name seq-description');
+ const label=(id,value)=>{
+   const el=labels.get(id);
+   if(el)el.textContent=value;
+ };
+ const show=(x,y,s,size=26,anchor='middle',color=blue)=>{
+   const el=document.createElementNS(svg.namespaceURI,'text');
+   for(const [k,v] of Object.entries({x,y,'text-anchor':anchor,fill:color,'font-size':size,'font-weight':700}))
+      el.setAttribute(k,v);
+   el.textContent=s;el.classList.add('value');svg.append(el);
+ };
+ const enabled=(id,v)=>label(id,labels.get(id).textContent+' = '+v);
+ if(stage===0){
+  show(151,641,addr(b.pc));
+  label('byte0','B0 '+hex(t.i*16+t.f,2));
+  enabled('icode',hex(t.i));enabled('ifun',hex(t.f));
+  if(!m.halt){
+   enabled('need-regids',+('a'in t));enabled('need-valC',+('C'in t));
+   show(1070,639,addr(t.P),29);
+   if('a'in t)label('rA-rB','rA:'+hex(t.a)+'  rB:'+hex(t.b));
+   if('C'in t)show(1054,494,t.i===8||t.i===7?addr(t.C):t.C,29);
+  }
+ }else if(stage===1){
+  svg.setAttribute('viewBox','0 0 944 614');
+  for(const [p,y,id] of [['A',192,m.srcA],['B',422,m.srcB]]){
+   const group=svg.querySelector('#seq-val'+p);
+   group.querySelector('path').setAttribute('d','M675 '+y+'H910');
+   group.querySelector('polygon').setAttribute('transform','translate(112 0)');
+   labels.get('val'+p).setAttribute('x',797);
+   if(id!==15){
+    show(375,y+37,reg(id));
+    show(797,y+37,t[p],25);
+   }
+  }
+ }else if(stage===2){
+  if('E'in t){
+   // Leave enough wire length for the last 48-bit partial sum.
+   svg.querySelector('#seq-aluB path').setAttribute('d','M266 224H463V308H513');
+   svg.querySelector('#seq-aluA path').setAttribute('d','M266 472H495V392H513');
+   show(364,260,m.B,23);show(380,508,m.A,24);
+   show(825,387,t.E,27);
+   label('alufun','alufun = '+['ADD','SUB','AND','XOR'][m.fun]);
+   label('alufun-mux-select','icode == IOPQ  →  '+Number(m.op));
+   if(m.op){
+    label('alufun-mux-in0','ifun '+hex(t.f));
+    label('cc-data','new_CC');
+    show(614,532,'ZF '+a.cc[0]+'  SF '+a.cc[1]+'  OF '+a.cc[2],23,'start');
+   }
+   label('cc-enable','set_cc = '+Number(m.op));
+  }
+  if('cnd'in t){
+   enabled('cond-fun',hex(t.f));
+   show(925,638,t.cnd,28);
+   if(t.f!==0)show(709,634,'ZF '+b.cc[0],22);
+  }
+ }else if(stage===3&&!m.halt){
+  label('read-enable','mem_read = '+Number(m.read));
+  label('write-enable','mem_write = '+Number(m.write));
+  if(m.access){
+   show(385,217,m.address);
+   if(m.read)show(915,211,t.M,28);
+   if(m.write)show(385,475,addr(m.datum));
+   show(1082,430,statusText[a.stat],24);
+  }
+ }else if(stage===4){
+  if(m.dstE!==15){
+   show(406,134,reg(m.dstE));
+   show(382,293,t.E,25);
+  }
+  if(m.dstM!==15){
+   show(406,507,reg(m.dstM));
+   show(382,365,t.M,25);
+  }
+ }else if(stage===5&&!m.halt){
+  show(375,251,addr(t.next),29);
+  show(708,251,addr(b.pc),26);
+  label('pc-mux-select',m.branch?'selPC('+hex(t.i)+', Cnd='+t.cnd+')':'selPC(icode='+hex(t.i)+')');
+  show(54,169+m.psel*74,addr(t.next),23);
+ }
+}
+
+const rows=listing.filter(([,line])=>!/^\.(pos|align)\b/.test(line));
+$('listing').innerHTML=rows.map(([p,v,k])=>'<div class="line '+k+'" data-addr="'+p+'"><span class="addr">'+(k==='label'&&v!=='stack:'?'':addr(p))+'</span>'+safe(v)+'</div>').join('');
+$('stages').innerHTML='<button id="exit" data-select="-1" title="返回总览 (Esc)">← 总览</button>'+
+ stages.map((v,i)=>'<button data-select="'+i+'" title="'+v+' ('+(i+1)+')">'+v+'</button>').join('');
+$('stages').onclick=e=>{
+ const btn=e.target.closest('button');
+ if(btn)selectStage(Number(btn.dataset.select));
+};
+function selectStage(n){stage=n;draw()}
+function draw(){
+ const t=steps[index],b=states[index],a=states[index+1],m=inspectStep(t);
+ $('progress').innerHTML='<b>'+String(index+1).padStart(2,'0')+'</b> / '+steps.length;
+ $('prev').disabled=index===0;
+ $('next').disabled=index===steps.length-1;
+ for(const row of $('listing').children){
+   const p=Number(row.dataset.addr);
+   row.classList.toggle('current',p===b.pc&&row.classList.contains('ins'));
+   row.classList.toggle('access',m.read&&p===Number(m.address)&&row.textContent.includes('.quad'));
+ }
+ const cur=$('listing').querySelector('.current');
+ if(cur&&$('listing').scrollHeight>$('listing').clientHeight+1){
+   const box=cur.getBoundingClientRect(),list=$('listing').getBoundingClientRect();
+   if(box.y<list.y||box.bottom>list.bottom)$('listing').scrollTop+=box.y-list.y-list.height/2;
+ }
+ $('regs').innerHTML=Array.from({length:16},(_,j)=>{
+   const changed=b.regs[j]!==a.regs[j],val=j===15?'–':a.regs[j];
+   return '<div class="reg'+(changed?' changed':'')+'"><span>'+hex(j)+'</span><code>'+reg(j)+'</code><output>'+val+'</output></div>'
+ }).join('');
+ $('cc').innerHTML=['ZF','SF','OF'].map((s,k)=>'<span class="'+(a.cc[k]!==b.cc[k]?'changed':'')+'">'+s+' <b>'+a.cc[k]+'</b></span>').join('');
+ $('pc').textContent=addr(a.pc);
+ $('pc').classList.toggle('changed',b.pc!==a.pc);
+ $('stat').textContent=statusText[a.stat];
+ $('stat').classList.toggle('changed',b.stat!==a.stat);
+ $('stages').hidden=stage<0;
+ for(const btn of $('stages').children)btn.setAttribute('aria-pressed',Number(btn.dataset.select)===stage);
+ if(stage===-1)$('viewport').innerHTML=overview(m,t);
+ else detail(m,t,b,a);
+ fitCircuit($('viewport').querySelector('svg'),stage===-1?1.3:[1.35,1.24,1.22,1.42,1.18,1.45][stage]);
+}
+function stop(){clearInterval(timer);timer=null}
+function step(dir){
+ stop();index=Math.max(0,Math.min(steps.length-1,index+dir));draw();
+}
+function toggle(){
+ if(timer)stop();
+ else if(index<steps.length-1)timer=setInterval(()=>{
+   index++;
+   if(index===steps.length-1)stop();
+   draw();
+ },1500);
+ draw();
+}
+function reset(){stop();index=0;selectStage(-1)}
+function fullscreen(){
+ const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+ p.catch(()=>{$('full').title='请按 F11 进入全屏'});
+}
+document.onfullscreenchange=()=>{
+ const label=document.fullscreenElement?'退出全屏':'全屏';
+ $('full').title=label+' (F)';
+ $('full').setAttribute('aria-label',label);
+ $('full').querySelector('path').setAttribute('d',document.fullscreenElement?
+ 'M9 3v6H3m12-6v6h6M3 15h6v6m6 0v-6h6':'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6');
+};
+$('reset').onclick=reset;
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+$('full').onclick=fullscreen;
+$('viewport').addEventListener('click',e=>{
+ const g=e.target.closest('[data-stage]');
+ if(g)selectStage(Number(g.dataset.stage));
+});
+document.addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.altKey||e.metaKey)return;
+ const key=e.key;
+ if(key==='Enter'&&e.target.closest('button'))return;
+ if(key==='ArrowLeft'||key==='ArrowRight')step(key==='ArrowLeft'?-1:1);
+ else if(key==='ArrowUp'||key==='ArrowDown')selectStage(stage===-1?(key==='ArrowUp'?5:0):(stage+(key==='ArrowUp'?5:1))%6);
+ else if(key===' '){if(!e.repeat)toggle()}
+ else if(key==='0'||key==='Escape')selectStage(-1);
+ else if(/^[1-6]$/.test(key))selectStage(Number(key)-1);
+ else if(key==='Enter')selectStage(Number(e.target.closest('[data-stage]')?.dataset.stage??Math.max(0,stage)));
+ else if(key.toLowerCase()==='r')reset();
+ else if(key.toLowerCase()==='f')fullscreen();
+ else return;
+ e.preventDefault();
+});
+window.addEventListener('resize',draw);
+draw();
+</script></html>

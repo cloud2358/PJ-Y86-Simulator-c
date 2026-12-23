@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="850" height="636" viewBox="0 0 850 636" role="img" aria-labelledby="name description">
+<title id="name">Y86-64 SEQ · Write Back</title>
+<desc id="description">与 Decode 共用寄存器文件。dstE 对 irmovq、OPq 和条件成立的 rrmovq/cmovXX 选 rB，对 pushq、popq、call、ret 选 RRSP，其他情况选 RNONE。dstM 只对 mrmovq、popq 选 rA。RNONE 不写入。双端口写同一个有效目标时 M 端优先，popq %rsp 保留 valM。 黑色实线为数据和寄存器编号，虚线为控制或状态信号。同名端点共享信号。sel 函数表示组合选择逻辑，未指定编码。三角形时钟端在上升沿触发。</desc>
+<metadata>Reference: Bryant &amp; O’Hallaron, CS:APP 3e, §4.3, seq-std.hcl (https://csapp.cs.cmu.edu/3e/waside/waside-hcl.pdf#page=6). Original schematic. Selector names are diagram notation.</metadata>
+<rect width="850" height="636" fill="#fff"/>
+<g fill="#111111" font-family="Consolas, DejaVu Sans Mono, Liberation Mono, monospace" font-size="27" stroke-linejoin="miter">
+<g id="dstE-mux">
+<polygon points="190,92 298,116 298,264 190,288" fill="#fff" stroke="#111111" stroke-width="3"/>
+<text x="244" y="199" text-anchor="middle" font-size="30" font-weight="700">MUX</text>
+<text x="118" y="136" text-anchor="end" font-size="27" font-weight="400">rB</text>
+<g id="dstE-mux-in0">
+<path d="M131 128 L180 128" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="190,128 178,122 178,134"/>
+</g>
+<text x="118" y="198" text-anchor="end" font-size="27" font-weight="400">RRSP</text>
+<g id="dstE-mux-in1">
+<path d="M131 190 L180 190" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="190,190 178,184 178,196"/>
+</g>
+<text x="118" y="260" text-anchor="end" font-size="27" font-weight="400">RNONE</text>
+<g id="dstE-mux-in2">
+<path d="M131 252 L180 252" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="190,252 178,246 178,258"/>
+</g>
+<text x="244" y="41" text-anchor="middle" font-size="25" font-weight="400">selE(icode, Cnd)</text>
+<g id="dstE-mux-select">
+<path d="M244 54 L244 95" stroke="#111111" fill="none" stroke-width="2.6" stroke-dasharray="9 6"/>
+<polygon points="244,104 250,93 238,93"/>
+</g>
+</g>
+<g id="dstM-mux">
+<polygon points="190,391 298,415 298,517 190,541" fill="#fff" stroke="#111111" stroke-width="3"/>
+<text x="244" y="475" text-anchor="middle" font-size="30" font-weight="700">MUX</text>
+<text x="118" y="442" text-anchor="end" font-size="27" font-weight="400">rA</text>
+<g id="dstM-mux-in0">
+<path d="M131 434 L180 434" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="190,434 178,428 178,440"/>
+</g>
+<text x="118" y="506" text-anchor="end" font-size="27" font-weight="400">RNONE</text>
+<g id="dstM-mux-in1">
+<path d="M131 498 L180 498" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="190,498 178,492 178,504"/>
+</g>
+<text x="244" y="608" text-anchor="middle" font-size="25" font-weight="400">selM(icode)</text>
+<g id="dstM-mux-select">
+<path d="M244 579 L244 538" stroke="#111111" fill="none" stroke-width="2.6" stroke-dasharray="9 6"/>
+<polygon points="244,529 238,540 250,540"/>
+</g>
+</g>
+<g id="register-file">
+<rect x="514" y="102" width="289" height="443" fill="#fff" stroke="#111111" stroke-width="3"/>
+<text x="658.5" y="332.5" text-anchor="middle" font-size="30" font-weight="700">Register file</text>
+</g>
+<g id="dstE">
+<path d="M298 190 L504 190" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="514,190 502,184 502,196"/>
+</g>
+<text x="406" y="172" text-anchor="middle" font-size="28" font-weight="700">dstE</text>
+<g id="dstM">
+<path d="M298 466 L504 466" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="514,466 502,460 502,472"/>
+</g>
+<text x="406" y="448" text-anchor="middle" font-size="28" font-weight="700">dstM</text>
+<text x="397" y="259" text-anchor="end" font-size="27" font-weight="400">valE</text>
+<g id="valE">
+<path d="M410 251 L504 251" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="514,251 502,245 502,257"/>
+</g>
+<text x="397" y="413" text-anchor="end" font-size="27" font-weight="400">valM</text>
+<g id="valM">
+<path d="M410 405 L504 405" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="514,405 502,399 502,411"/>
+</g>
+<text x="658" y="227" text-anchor="middle" font-size="27" font-weight="400">Write E</text>
+<text x="658" y="443" text-anchor="middle" font-size="27" font-weight="400">Write M</text>
+<text x="658" y="502" text-anchor="middle" font-size="23" font-weight="400">M wins on match</text>
+<g id="clock">
+<path d="M647 545 L658 532 L669 545" stroke="#111111" fill="none" stroke-width="3"/>
+<g id="clk">
+<path d="M658 584 L658 545" stroke="#111111" fill="none" stroke-width="2.6" stroke-dasharray="9 6"/>
+</g>
+<text x="658" y="610" text-anchor="middle" font-size="24" font-weight="400">clk</text>
+</g>
+</g>
+</svg>

@@ -1,0 +1,139 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1006" height="730" viewBox="0 0 1006 730" role="img" aria-labelledby="name description">
+<title id="name">Y86-64 SEQ · Execute</title>
+<desc id="description">selB 和 selA 分别选择两个 64 位操作数。IOPQ 时 alufun 取 ifun，其他指令取 0 即 ADD。只有 OPq 写入候选条件码。Cond 读取当前条件码和 ifun，Cnd 用于条件传送和跳转。 黑色实线为数据和寄存器编号，虚线为控制或状态信号。同名端点共享信号。sel 函数表示组合选择逻辑，未指定编码。三角形时钟端在上升沿触发。</desc>
+<metadata>Reference: Bryant &amp; O’Hallaron, CS:APP 3e, §4.3, seq-std.hcl (https://csapp.cs.cmu.edu/3e/waside/waside-hcl.pdf#page=6). Original schematic. Selector names are diagram notation.</metadata>
+<rect width="1006" height="730" fill="#fff"/>
+<g fill="#111111" font-family="Consolas, DejaVu Sans Mono, Liberation Mono, monospace" font-size="27" stroke-linejoin="miter">
+<g id="aluB-mux">
+<polygon points="158,149 266,173 266,275 158,299" fill="#fff" stroke="#111111" stroke-width="3"/>
+<text x="212" y="233" text-anchor="middle" font-size="30" font-weight="700">MUX</text>
+<text x="86" y="200" text-anchor="end" font-size="27" font-weight="400">0</text>
+<g id="aluB-mux-in0">
+<path d="M99 192 L148 192" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="158,192 146,186 146,198"/>
+</g>
+<text x="86" y="264" text-anchor="end" font-size="27" font-weight="400">valB</text>
+<g id="aluB-mux-in1">
+<path d="M99 256 L148 256" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="158,256 146,250 146,262"/>
+</g>
+<text x="212" y="95" text-anchor="middle" font-size="25" font-weight="400">selB(icode)</text>
+<g id="aluB-mux-select">
+<path d="M212 108 L212 152" stroke="#111111" fill="none" stroke-width="2.6" stroke-dasharray="9 6"/>
+<polygon points="212,161 218,150 206,150"/>
+</g>
+</g>
+<g id="aluA-mux">
+<polygon points="158,359 266,383 266,561 158,585" fill="#fff" stroke="#111111" stroke-width="3"/>
+<text x="212" y="481" text-anchor="middle" font-size="30" font-weight="700">MUX</text>
+<text x="86" y="403.5" text-anchor="end" font-size="27" font-weight="400">valC</text>
+<g id="aluA-mux-in0">
+<path d="M99 395.5 L148 395.5" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="158,395.5 146,389.5 146,401.5"/>
+</g>
+<text x="86" y="454.5" text-anchor="end" font-size="27" font-weight="400">−8</text>
+<g id="aluA-mux-in1">
+<path d="M99 446.5 L148 446.5" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="158,446.5 146,440.5 146,452.5"/>
+</g>
+<text x="86" y="505.5" text-anchor="end" font-size="27" font-weight="400">8</text>
+<g id="aluA-mux-in2">
+<path d="M99 497.5 L148 497.5" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="158,497.5 146,491.5 146,503.5"/>
+</g>
+<text x="86" y="556.5" text-anchor="end" font-size="27" font-weight="400">valA</text>
+<g id="aluA-mux-in3">
+<path d="M99 548.5 L148 548.5" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="158,548.5 146,542.5 146,554.5"/>
+</g>
+<text x="212" y="648" text-anchor="middle" font-size="25" font-weight="400">selA(icode)</text>
+<g id="aluA-mux-select">
+<path d="M212 619 L212 582" stroke="#111111" fill="none" stroke-width="2.6" stroke-dasharray="9 6"/>
+<polygon points="212,573 206,584 218,584"/>
+</g>
+</g>
+<g id="alufun-mux">
+<polygon points="485,82 593,106 593,208 485,232" fill="#fff" stroke="#111111" stroke-width="3"/>
+<text x="539" y="166" text-anchor="middle" font-size="30" font-weight="700">MUX</text>
+<text x="427" y="133" text-anchor="end" font-size="27" font-weight="400">ifun</text>
+<g id="alufun-mux-in0">
+<path d="M440 125 L476 125" stroke="#111111" fill="none" stroke-width="2.6" stroke-dasharray="9 6"/>
+<polygon points="485,125 474,119 474,131"/>
+</g>
+<text x="427" y="197" text-anchor="end" font-size="27" font-weight="400">0</text>
+<g id="alufun-mux-in1">
+<path d="M440 189 L476 189" stroke="#111111" fill="none" stroke-width="2.6" stroke-dasharray="9 6"/>
+<polygon points="485,189 474,183 474,195"/>
+</g>
+<text x="539" y="32" text-anchor="middle" font-size="25" font-weight="400">icode == IOPQ</text>
+<g id="alufun-mux-select">
+<path d="M539 45 L539 85" stroke="#111111" fill="none" stroke-width="2.6" stroke-dasharray="9 6"/>
+<polygon points="539,94 545,83 533,83"/>
+</g>
+</g>
+<g id="alu">
+<rect x="523" y="262" width="150" height="176" fill="#fff" stroke="#111111" stroke-width="3"/>
+<text x="598" y="361" text-anchor="middle" font-size="35" font-weight="700">ALU</text>
+</g>
+<g id="aluB">
+<path d="M266 224 L398 224 L398 308 L513 308" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="523,308 511,302 511,314"/>
+</g>
+<text x="332" y="207" text-anchor="middle" font-size="28" font-weight="700">aluB</text>
+<g id="aluA">
+<path d="M266 472 L398 472 L398 392 L513 392" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="523,392 511,386 511,398"/>
+</g>
+<text x="332" y="455" text-anchor="middle" font-size="28" font-weight="700">aluA</text>
+<g id="alufun">
+<path d="M593 157 L632 157 L632 253" stroke="#111111" fill="none" stroke-width="2.6" stroke-dasharray="9 6"/>
+<polygon points="632,262 638,251 626,251"/>
+</g>
+<text x="650" y="216" text-anchor="start" font-size="27" font-weight="700">alufun</text>
+<g id="valE">
+<path d="M673 350 L969 350" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="979,350 967,344 967,356"/>
+</g>
+<text x="826" y="332" text-anchor="middle" font-size="28" font-weight="700">valE</text>
+<g id="cc-register">
+<rect x="523" y="548" width="150" height="100" fill="#fff" stroke="#111111" stroke-width="3"/>
+<text x="598" y="607" text-anchor="middle" font-size="31" font-weight="700">CC</text>
+</g>
+<g id="cc-data">
+<path d="M598 438 L598 538" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="598,548 604,536 592,536"/>
+</g>
+<text x="614" y="500" text-anchor="start" font-size="25" font-weight="400">new_CC</text>
+<text x="445" y="605" text-anchor="end" font-size="24" font-weight="400">set_cc(icode)</text>
+<g id="cc-enable">
+<path d="M458 598 L514 598" stroke="#111111" fill="none" stroke-width="2.6" stroke-dasharray="9 6"/>
+<polygon points="523,598 512,592 512,604"/>
+</g>
+<g id="clock">
+<path d="M587 648 L598 635 L609 648" stroke="#111111" fill="none" stroke-width="3"/>
+<g id="clk">
+<path d="M598 680 L598 648" stroke="#111111" fill="none" stroke-width="2.6" stroke-dasharray="9 6"/>
+</g>
+<text x="598" y="706" text-anchor="middle" font-size="24" font-weight="400">clk</text>
+</g>
+<g id="condition">
+<rect x="762" y="548" width="110" height="100" fill="#fff" stroke="#111111" stroke-width="3"/>
+<text x="817" y="606" text-anchor="middle" font-size="28" font-weight="700">Cond</text>
+</g>
+<text x="817" y="484" text-anchor="middle" font-size="25" font-weight="400">ifun</text>
+<g id="cond-fun">
+<path d="M817 497 L817 539" stroke="#111111" fill="none" stroke-width="2.6" stroke-dasharray="9 6"/>
+<polygon points="817,548 823,537 811,537"/>
+</g>
+<g id="current-cc">
+<path d="M673 598 L752 598" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="762,598 750,592 750,604"/>
+</g>
+<text x="717.5" y="580" text-anchor="middle" font-size="25" font-weight="700">CC</text>
+<g id="cond-result">
+<path d="M872 598 L970 598" stroke="#111111" fill="none" stroke-width="2.6" stroke-dasharray="9 6"/>
+<polygon points="979,598 968,592 968,604"/>
+</g>
+<text x="925.5" y="579" text-anchor="middle" font-size="24" font-weight="700">Cnd</text>
+</g>
+</svg>

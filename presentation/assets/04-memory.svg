@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1158" height="632" viewBox="0 0 1158 632" role="img" aria-labelledby="name description">
+<title id="name">Y86-64 SEQ · Memory</title>
+<desc id="description">selAddr 对 popq、ret 选择 valA，其他访存选 valE。写内存时，call 选 valP，pushq 和 rmmovq 选 valA。mrmovq、popq 和 ret 读内存。两个使能都为零时不访问数据内存。状态逻辑优先处理取指或数据地址错误，其次为非法指令、停机、正常。 黑色实线为数据和寄存器编号，虚线为控制或状态信号。同名端点共享信号。sel 函数表示组合选择逻辑，未指定编码。三角形时钟端在上升沿触发。</desc>
+<metadata>Reference: Bryant &amp; O’Hallaron, CS:APP 3e, §4.3, seq-std.hcl (https://csapp.cs.cmu.edu/3e/waside/waside-hcl.pdf#page=6). Original schematic. Selector names are diagram notation.</metadata>
+<rect width="1158" height="632" fill="#fff"/>
+<g fill="#111111" font-family="Consolas, DejaVu Sans Mono, Liberation Mono, monospace" font-size="27" stroke-linejoin="miter">
+<g id="addr-mux">
+<polygon points="170,105 278,129 278,231 170,255" fill="#fff" stroke="#111111" stroke-width="3"/>
+<text x="224" y="189" text-anchor="middle" font-size="30" font-weight="700">MUX</text>
+<text x="98" y="156" text-anchor="end" font-size="27" font-weight="400">valE</text>
+<g id="addr-mux-in0">
+<path d="M111 148 L160 148" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="170,148 158,142 158,154"/>
+</g>
+<text x="98" y="220" text-anchor="end" font-size="27" font-weight="400">valA</text>
+<g id="addr-mux-in1">
+<path d="M111 212 L160 212" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="170,212 158,206 158,218"/>
+</g>
+<text x="224" y="54" text-anchor="middle" font-size="25" font-weight="400">selAddr(icode)</text>
+<g id="addr-mux-select">
+<path d="M224 67 L224 108" stroke="#111111" fill="none" stroke-width="2.6" stroke-dasharray="9 6"/>
+<polygon points="224,117 230,106 218,106"/>
+</g>
+</g>
+<g id="data-mux">
+<polygon points="170,362 278,386 278,488 170,512" fill="#fff" stroke="#111111" stroke-width="3"/>
+<text x="224" y="446" text-anchor="middle" font-size="30" font-weight="700">MUX</text>
+<text x="98" y="413" text-anchor="end" font-size="27" font-weight="400">valA</text>
+<g id="data-mux-in0">
+<path d="M111 405 L160 405" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="170,405 158,399 158,411"/>
+</g>
+<text x="98" y="477" text-anchor="end" font-size="27" font-weight="400">valP</text>
+<g id="data-mux-in1">
+<path d="M111 469 L160 469" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="170,469 158,463 158,475"/>
+</g>
+<text x="224" y="579" text-anchor="middle" font-size="25" font-weight="400">selData(icode)</text>
+<g id="data-mux-select">
+<path d="M224 550 L224 509" stroke="#111111" fill="none" stroke-width="2.6" stroke-dasharray="9 6"/>
+<polygon points="224,500 218,511 230,511"/>
+</g>
+</g>
+<g id="data-memory">
+<rect x="490" y="117" width="213" height="388" fill="#fff" stroke="#111111" stroke-width="3"/>
+<text x="596.5" y="301" text-anchor="middle" font-size="31" font-weight="700">Data</text>
+<text x="596.5" y="339" text-anchor="middle" font-size="31" font-weight="700">memory</text>
+</g>
+<g id="mem-addr">
+<path d="M278 180 L480 180" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="490,180 478,174 478,186"/>
+</g>
+<text x="384" y="162" text-anchor="middle" font-size="28" font-weight="700">mem_addr</text>
+<g id="mem-data">
+<path d="M278 437 L480 437" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="490,437 478,431 478,443"/>
+</g>
+<text x="384" y="419" text-anchor="middle" font-size="28" font-weight="700">mem_data</text>
+<text x="596" y="48" text-anchor="middle" font-size="25" font-weight="400">mem_read(icode)</text>
+<g id="read-enable">
+<path d="M596 61 L596 108" stroke="#111111" fill="none" stroke-width="2.6" stroke-dasharray="9 6"/>
+<polygon points="596,117 602,106 590,106"/>
+</g>
+<g id="write-enable">
+<path d="M533 570 L533 514" stroke="#111111" fill="none" stroke-width="2.6" stroke-dasharray="9 6"/>
+<polygon points="533,505 527,516 539,516"/>
+</g>
+<text x="492" y="599" text-anchor="middle" font-size="25" font-weight="400">mem_write(icode)</text>
+<g id="clock">
+<path d="M655 505 L666 492 L677 505" stroke="#111111" fill="none" stroke-width="3"/>
+<g id="clk">
+<path d="M666 572 L666 505" stroke="#111111" fill="none" stroke-width="2.6" stroke-dasharray="9 6"/>
+</g>
+<text x="666" y="598" text-anchor="middle" font-size="24" font-weight="400">clk</text>
+</g>
+<g id="valM">
+<path d="M703 180 L1122 180" stroke="#111111" fill="none" stroke-width="3"/>
+<polygon points="1132,180 1120,174 1120,186"/>
+</g>
+<text x="917.5" y="162" text-anchor="middle" font-size="28" font-weight="700">valM</text>
+<g id="dmem-error">
+<path d="M703 362 L905 362" stroke="#111111" fill="none" stroke-width="2.6" stroke-dasharray="9 6"/>
+<polygon points="914,362 903,356 903,368"/>
+</g>
+<text x="808.5" y="344" text-anchor="middle" font-size="25" font-weight="700">dmem_error</text>
+<g id="status">
+<rect x="914" y="308" width="117" height="171" fill="#fff" stroke="#111111" stroke-width="3"/>
+<text x="972.5" y="401.5" text-anchor="middle" font-size="26" font-weight="700">Status</text>
+</g>
+<text x="972" y="243" text-anchor="middle" font-size="25" font-weight="400">imem_error</text>
+<g id="imem-error">
+<path d="M972 256 L972 299" stroke="#111111" fill="none" stroke-width="2.6" stroke-dasharray="9 6"/>
+<polygon points="972,308 978,297 966,297"/>
+</g>
+<text x="868" y="438" text-anchor="end" font-size="23" font-weight="400">instr_valid</text>
+<g id="instr-valid">
+<path d="M881 431 L905 431" stroke="#111111" fill="none" stroke-width="2.6" stroke-dasharray="9 6"/>
+<polygon points="914,431 903,425 903,437"/>
+</g>
+<text x="972" y="560" text-anchor="middle" font-size="25" font-weight="400">icode</text>
+<g id="status-icode">
+<path d="M972 531 L972 488" stroke="#111111" fill="none" stroke-width="2.6" stroke-dasharray="9 6"/>
+<polygon points="972,479 966,490 978,490"/>
+</g>
+<g id="status-output">
+<path d="M1031 393 L1123 393" stroke="#111111" fill="none" stroke-width="2.6" stroke-dasharray="9 6"/>
+<polygon points="1132,393 1121,387 1121,399"/>
+</g>
+<text x="1081.5" y="374" text-anchor="middle" font-size="24" font-weight="700">Stat</text>
+</g>
+</svg>

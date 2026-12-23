@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>asum.yo · Y86-64 SEQ</title>
+<style>
+:root{
+ --ink:#111417;--blue:#095bb5;--green:#006449;--rule:#d5dbe1;
+ --mono:Consolas,"Liberation Mono",monospace;--ui:"Segoe UI","Microsoft YaHei",sans-serif;
+ --cols:22.7% minmax(0,1fr) 20.6%;
+}
+*{box-sizing:border-box}
+body{margin:0;background:white;color:var(--ink);font:1.35vw var(--mono);height:100dvh;
+ display:grid;grid-template-rows:clamp(40px,6.35vh,65px) minmax(0,1fr);overflow:hidden}
+header,main{display:grid;grid-template-columns:var(--cols)}
+header{align-items:center;border-bottom:1px solid var(--rule);padding:0 .8vw}
+.file,.transport,.stagebar,#status>div{display:flex;align-items:center}
+.file{gap:1.5vw;font-size:1.5vw;font-weight:bold}
+#progress{font:1.18vw var(--mono);color:#52606e}
+#progress b{color:var(--ink)}
+.transport{justify-content:center;gap:1.25vw}
+button{display:flex;align-items:center;justify-content:center;color:inherit;cursor:pointer;
+ font:600 1.16vw var(--ui);background:none;border:0;padding:0}
+header button{height:clamp(34px,5.5vh,56px);width:3.3vw}
+#full{justify-self:end}
+button svg{width:clamp(20px,1.65vw,32px);height:auto;fill:none;stroke:currentColor;stroke-width:1.9;
+ stroke-linecap:round;stroke-linejoin:round}
+button:hover:not(:disabled){color:var(--blue);background:#f3f7fb}
+button:disabled{color:#bdc5ce;cursor:default}
+button:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+[hidden]{display:none!important}
+main,aside,section,#viewport{min-height:0;min-width:0}
+#program{border-right:1px solid var(--rule);display:grid}
+#listing{display:grid;grid-auto-rows:1fr;padding:.8vh 0;min-height:0;overflow:auto;
+ font-size:min(1.37vw,2.75vh)}
+.line{display:flex;align-items:center;white-space:pre;min-height:1.13em;line-height:1.12;border-left:.25vw solid transparent}
+.addr{width:4.35vw;text-align:right;flex:none;margin-right:1vw;color:#58626d;font-size:.91em}
+.label{font-weight:700}
+.dir{color:#333c46}
+.current{background:#eef5ff;border-color:var(--blue);font-weight:bold}
+.line.current,.current .addr,.access,.access .addr{color:var(--blue)}
+.line.access{color:var(--blue);border-color:var(--blue);font-weight:600}
+#registers{border-left:1px solid var(--rule);display:grid;grid-template-rows:1fr auto}
+#regs{display:grid;grid-template-rows:repeat(16,1fr);padding:.55vh 0;font-size:1.31vw;min-height:0}
+.reg{display:grid;grid-template-columns:2.7vw 4.5vw 1fr;align-items:center;padding:0 .72vw;border-left:.22vw solid transparent}
+.reg span{font-size:.86em;color:#5f6c77}
+.reg code{font:600 1em var(--mono)}
+.reg output{text-align:right}
+.reg:last-child{color:#68727e}
+#status{border-top:1px solid var(--rule);padding:.75vh .95vw;font-size:1.35vw}
+#status>div{height:5.2vh;justify-content:space-between}
+.reg.changed,.changed span,#status .changed{color:var(--green);font-weight:bold}
+.reg.changed{border-left-color:var(--green)}
+#cpu{display:flex;flex-direction:column}
+#viewport{flex:1;padding:1.4vh .55vw}
+#viewport>svg{display:block;width:100%;height:100%;overflow:visible;font-family:var(--mono)}
+.stagebar{justify-content:space-evenly;border-bottom:1px solid var(--rule);height:6.1vh;flex:none}
+.stagebar button{height:100%;padding:0 .46vw;border-bottom:2px solid transparent;white-space:nowrap}
+.stagebar button[aria-pressed=true]{color:var(--blue);border-color:currentColor}
+#exit{font-weight:500}
+.view-stage{cursor:zoom-in;outline:none}
+.view-stage:hover .enclosure,.view-stage:focus-visible .enclosure{stroke:#505860;stroke-width:3.6}
+#cpu svg text{user-select:none}
+@media(max-aspect-ratio: 4/3){
+ body{min-height:72vw}
+}
+@media(max-width:800px) and (orientation:portrait){
+ body{height:auto;overflow:auto;--cols:50% 50%;font-size:3vw}
+ header{grid-template-columns:42% 1fr 9%;padding:0 1.4vw}
+ header button{width:8vw}
+ .file{font-size:4vw;gap:2vw}
+ #progress{font-size:3vw}
+ #cpu{grid-area:1/1/2/3;height:92vw}
+ .stagebar{height:7.8vw}
+ .stagebar button{font-size:2.17vw}
+ #program,#registers{height:110vw;border-top:1px solid var(--rule)}
+ #listing,#regs,#status{font-size:3vw}
+ .reg{grid-template-columns:7vw 9vw 1fr}
+ .addr{width:10vw;margin-right:2vw}
+ #status>div{height:5vw}
+}
+</style>
+<header>
+ <div class="file">asum.yo <span id="progress"></span></div>
+ <div class="transport">
+  <button id="reset" aria-label="重置" title="重置 (R)"><svg viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 9"/></svg></button>
+  <button id="prev" aria-label="上一条" title="上一条 (←)"><svg viewBox="0 0 24 24"><path d="M5 5v14M19 5 9 12l10 7z"/></svg></button>
+  <button id="next" aria-label="下一条" title="下一条 (→)"><svg viewBox="0 0 24 24"><path d="M19 5v14M5 5l10 7-10 7z"/></svg></button>
+ </div>
+ <button id="full" title="全屏 (F)" aria-label="全屏"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
+</header>
+<main>
+ <aside id="program" aria-label="汇编程序"><div id="listing"></div></aside>
+ <section id="cpu">
+  <div class="stagebar" id="stages" aria-label="观察阶段" hidden></div>
+  <div id="viewport"></div>
+ </section>
+ <aside id="registers" aria-label="执行后寄存器">
+  <div id="regs"></div>
+  <div id="status"><div><b>Next PC</b><output id="pc"></output></div>
+   <div id="cc"></div><div><b>STAT</b><output id="stat"></output></div>
+  </div>
+ </aside>
+</main>
+<script>
+'use strict';
+const data=/*DEMO_DATA*/;
+const $=id=>document.getElementById(id);
+const {steps,states,names,listing}=data;
+const stages=['Fetch','Decode','Execute','Memory','Write Back','Update PC'];
+const statusText=['','AOK','HLT','ADR','INS'];
+const hex=(n,d=1)=>'0x'+Number(n).toString(16).toUpperCase().padStart(d,'0');
+const addr=n=>hex(n,3), reg=n=>n===15?'RNONE':'%'+names[n];
+const safe=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const blue='#095bb5',inactive='#b2bbc5',ink='#111417';
+let index=0,stage=-1,timer=null;
+
+
+// The C driver supplies all architectural values. These rules only map
+// valid trace fields to SEQ input ports and wires, with no state writes.
+function inspectStep(t){
+ const {i,f}=t, has=k=>Object.hasOwn(t,k),is=(...ids)=>ids.includes(i);
+ const halt=i===0, op=i===6, branch=i===7, stack=is(8,9,10,11);
+ const srcA=has('A')?(is(9,11)?4:t.a):15, srcB=has('B')?(stack?4:t.b):15;
+ const dstE=stack?4:op||i===3||(i===2&&t.cnd)?t.b:15, dstM=is(5,11)?t.a:15;
+ const A=stack?(is(8,10)?'−8':'8'):is(2,6)?t.A:t.C;
+ const B=t.B??'0x0', fun=op?f:0;
+ const read=has('M'),write=is(4,8,10),access=read||write;
+ const address=access?(is(9,11)?t.A:t.E):null,datum=write?(i===8?t.P:t.A):null;
+ const psel=halt?-1:i===9?2:(i===8||branch&&t.cnd)?1:0;
+ const live=stages.map(()=>new Set());
+ const add=(k,str)=>str.split(' ').forEach(x=>live[k].add(x));
+ function mux(k,id,n){add(k,id+' '+id+'-select '+id+'-in'+n)}
+ add(0,'instruction-memory pc byte0 byte0-mux first-byte split icode ifun opcode-valid valid instr-valid');
+ if(!halt)add(0,'pc-to-increment pc-increment need-regids-inc need-valC valP');
+ if(has('a')||has('C'))add(0,'align bytes1-9 need-regids');
+ if(has('a'))add(0,'rA-rB');
+ if(has('C'))add(0,'valC');
+ if(!halt){
+  if(srcA!==15)mux(1,'srcA-mux',is(9,11)?1:0);
+  if(srcB!==15)mux(1,'srcB-mux',stack?1:0);
+  if(has('A')) add(1,'srcA register-file valA');
+  if(has('B')) add(1,'srcB register-file valB');
+  if(has('E')){
+   mux(2,'aluB-mux',has('B')?1:0);
+   mux(2,'aluA-mux',is(2,6)?3:is(8,10)?1:is(9,11)?2:0);
+   mux(2,'alufun-mux',op?0:1);add(2,'alu aluB aluA alufun valE');
+  }
+  if(op)add(2,'cc-enable cc-data clock clk cc-register');
+  if(has('cnd'))add(2,'condition cond-fun cond-result');
+  if(has('cnd')&&f!==0)add(2,'cc-register current-cc');
+  if(access){
+    mux(3,'addr-mux',is(9,11)?1:0);add(3,'data-memory mem-addr');
+    if(read)add(3,'valM read-enable');
+    if(write){mux(3,'data-mux',i===8?1:0);add(3,'mem-data write-enable clk clock')}
+  }
+  if(access)add(3,'status status-output instr-valid status-icode');
+  if(dstE!==15)mux(4,'dstE-mux',stack?1:0);
+  if(dstM!==15)mux(4,'dstM-mux',0);
+  if(dstE!==15)add(4,'dstE valE register-file clock clk');
+  if(dstM!==15)add(4,'dstM valM register-file clock clk');
+  mux(5,'pc-mux',psel); add(5,'next-pc pc-register clk clock pc');
+ }
+ const dep={
+  '50':true, '05P':psel===0,'03':i===8,'05C':psel===1,
+  '01':is(2,4,5,6,10),'02':is(3,4,5),
+  '04':has('a')&&(is(3,5,6,11)||i===2&&t.cnd),
+  '12':has('B')||i===2,'13':is(4,9,10,11),'23':is(4,5,8,10),
+  '24':dstE!==15,'34':dstM!==15,'35':i===9
+ };
+ const link=data.deps.map(([from,to,v])=>{
+  const x=stages.indexOf(from), y=stages.indexOf(to), k=''+x+y+(x===0&&y===5?v.slice(-1):'');
+  let label=v;
+  if(k==='01'&&dep[k])label=is(2,10)?'rA':i===5?'rB':'rA, rB';
+  if(k==='04'&&dep[k])label=dstM!==15?'rA':'rB';
+  if(k==='12'&&dep[k])label=op?'valA, valB':i===2?'valA':'valB';
+  return {k,label,active:!!dep[k]};
+ });
+ return {live,link,access,address,datum,srcA,srcB,dstE,dstM,psel,read,write,halt,op,branch,fun,A,B};
+}
+
+
+// One continuous circuit for the overview. The small symbols use the same
+// signal IDs as their expanded counterparts, without scaling six screenshots.
+
+function overview(m,t){
+ const nodes=[[12,270,204,228],[319,104,230,146],[319,305,230,192],[651,305,198,192],[319,553,230,145],[939,305,149,192]];
+ const routes={
+ '50':['M1058 305V28H49V270',565,21],
+ '05P':['M167 270V72H985V305',335,64],
+ '03':['M752 72V305',792,148],
+ '05C':['M84 498V737H1011V497',736,729],
+ '01':['M216 321H264V178H319',264,164],
+ '02':['M216 401H319',266,391],
+ '04':['M216 461H264V628H319',264,655],
+ '12':['M434 250V305',508,283],
+ '13':['M549 178H600V342H651',599,165],
+ '23':['M549 401H651',600,390],
+ '24':['M434 497V553',477,532],
+ '34':['M651 461H600V625H549',600,648],
+ '35':['M849 401H939',894,390]
+ };
+ const svgText=(x,y,s,c,size=20,bold=600)=>'<text x="'+x+'" y="'+y+'" text-anchor="middle" font-size="'+size+'" font-weight="'+bold+'" fill="'+c+'">'+safe(s)+'</text>';
+ const arrow=(d,c,width=3,tip='tip',extra='')=>'<path d="'+d+'" stroke="'+c+'" stroke-width="'+width+'" fill="none" stroke-linejoin="round" '+(tip?'marker-end="url(#'+tip+c.slice(1)+')"':'')+' '+extra+'/>';
+ let s='<svg viewBox="0 0 1100 756" role="group" aria-label="六阶段数据通路"><defs>';
+ for(let c of [inactive,blue])for(let tip of ['tip','sm']){
+ const k=tip==='tip'?12:6;
+ s+='<marker id="'+tip+c.slice(1)+'" viewBox="0 0 10 10" markerUnits="userSpaceOnUse" markerWidth="'+k+'" markerHeight="'+k+'" refX="9" refY="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="'+c+'"/></marker>'
+ }
+ s+='</defs>';
+ for(const {k,label,active} of m.link){
+  const [d,tx,ty]=routes[k],col=blue;
+  const color=active?col:inactive;
+  s+='<g data-dep="'+k+'" data-live="'+active+'">'+arrow(d,color,active?3.7:2.1);
+  if(k==='03'&&active)s+=arrow('M167 270V72H752',blue,3.7,'');
+  if(k==='03')s+='<circle cx="752" cy="72" r="4.2" fill="'+(t.i===8||m.psel===0?blue:inactive)+'"/>';
+  const v=k==='50'?addr(states[index].pc):k==='05P'&&t.P?addr(t.P):k==='05C'&&t.C?addr(t.C):null;
+  s+=svgText(tx,ty,label+(active&&v?'  '+v:''),active?col:'#89939e',22,active?700:500)+'</g>';
+ }
+ if(m.branch){
+  s+='<path d="M549 470H572V530H966V497" stroke="white" fill="none" stroke-width="8"/>';
+  s+=arrow('M549 470H572V530H966V497',blue,3.5,'tip','stroke-dasharray="8 5"');
+  s+=svgText(754,557,'Cnd = '+t.cnd,blue,21,700)
+ }
+ for(let [i,[x,y,w,h]] of nodes.entries()){
+  const active=m.live[i],c=blue,used=[true,'A'in t||'B'in t,'E'in t||'cnd'in t,m.access,m.dstE!==15||m.dstM!==15,!m.halt][i];
+  const live=id=>active.has(id),color=id=>live(id)?c:inactive;
+  const rect=(id,x,y,w,h,l,fs=16)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" stroke="'+color(id)+'" stroke-width="2" fill="white"/>'+l.split('/').map((q,j,a)=>svgText(x+w/2,y+h/2+fs*.33+(j-(a.length-1)/2)*(fs+3),q,color(id),fs,700)).join('');
+  const path=(id,d,ctrl=false)=>arrow(d,color(id),live(id)?2.8:1.8,'sm',ctrl?'stroke-dasharray="4 3"':'');
+  const mux=(id,X,Y,count=2,H=40,W=44)=>{
+   let r='<path d="M'+X+' '+(Y-H/2)+'l'+W+' 7v'+(H-14)+'l-'+W+' 7Z" stroke="'+color(id)+'" fill="white" stroke-width="2"/>'+svgText(X+W/2,Y+5,'MUX',color(id),18);
+   for(let j=0;j<count;j++){const u=Y+(j-(count-1)/2)*(H-16)/(count-1);
+   r+=path(id+'-in'+j,'M'+(X-18)+' '+u+'h18')}
+   return r;
+  };
+  s+='<g data-stage="'+i+'" class="view-stage" tabindex="0" role="button" aria-label="放大 '+stages[i]+'" transform="translate('+x+' '+y+')"><title>放大 '+stages[i]+'</title>';
+  s+='<rect class="enclosure" rx="6" width="'+w+'" height="'+h+'" stroke="'+(used?c:inactive)+'" stroke-width="'+(used?2.6:1.6)+'" fill="white"/>';
+  s+=svgText(w/2,29,stages[i],used?c:ink,25,700);
+  if(i===0){
+   s+=rect('instruction-memory',16,66,60,74,'I-MEM',18)+rect('split',115,47,72,34,'Split',18)+rect('align',115,108,72,34,'Align',18)+rect('pc-increment',62,173,125,37,'PC Inc.',19);
+   s+=path('byte0','M76 84H94V64H115')+path('bytes1-9','M76 125H115')+path('need-regids','M151 81V108',true)+path('pc','M0 100H16')+path('pc-to-increment','M9 100V191H62')+path('need-valC','M187 65H196V191H187',true);
+  }else if(i===1||i===4){
+   const read=i===1, left=read?'srcA':'dstE',right=read?'srcB':'dstM';
+   s+=mux(left+'-mux',32,64,3,43)+mux(right+'-mux',32,117,read?3:2,43);
+   s+=rect('register-file',125,47,84,84,'Reg/file',20);
+   s+=path(left,'M76 64H125')+path(right,'M76 117H125');
+   s+=read?path('valA','M209 64H226')+path('valB','M209 117H226'):path('valE','M90 81H125')+path('valM','M90 100H125');
+  }else if(i===2){
+   s+=mux('aluB-mux',27,76,2,41)+mux('aluA-mux',27,144,4,66);
+   s+=mux('alufun-mux',126,57,2,36);
+   s+=rect('alu',113,91,70,47,'ALU',22)+rect('cc-register',113,151,40,28,'CC',18)+rect('condition',171,151,50,28,'Cond',17);
+   s+=path('aluB','M71 76H91V104H113')+path('aluA','M71 144H91V125H113')+path('alufun','M170 57H190V81H156V91',true)+path('valE','M183 114H220')+path('cc-data','M133 138V151')+path('current-cc','M153 165H171')+path('cond-result','M221 165H230',true);
+  }else if(i===3){
+   s+=mux('addr-mux',29,76,2,48)+mux('data-mux',29,146,2,48);
+   s+=rect('data-memory',103,57,73,106,'D-MEM',20);
+   s+=path('mem-addr','M73 76H103')+path('mem-data','M73 146H103')+path('read-enable','M139 39V57',true)+path('write-enable','M139 181V163',true)+path('valM','M176 108H193');
+  }else{
+   s+=mux('pc-mux',24,111,3,82,42)+rect('pc-register',94,88,42,46,'PC',20)+path('next-pc','M66 111H94')+path('pc-mux-select',m.branch?'M27 192V166H45V149':'M45 45V73',true);
+  }
+  s+='</g>';
+ }
+ return s+'</svg>';
+}
+
+// Fit the vertical spacing to the taller, toolbar-free canvas. Keep the
+// typography undistorted, even when the distance between wires increases.
+function fitCircuit(svg,maxStretch){
+ const box=svg.viewBox.baseVal;
+ const f=Math.max(1,Math.min(maxStretch,box.width/box.height*svg.clientHeight/svg.clientWidth));
+ const group=document.createElementNS(svg.namespaceURI,'g');
+ for(const child of [...svg.children]){
+  if(!['title','desc','defs','metadata'].includes(child.localName))group.append(child);
+ }
+ group.setAttribute('transform','scale(1 '+f+')');
+ svg.append(group);
+ for(const text of group.querySelectorAll('text')){
+   const y=Number(text.getAttribute('y'));
+   text.setAttribute('transform','translate(0 '+y+') scale(1 '+(1/f)+') translate(0 '+(-y)+')');
+ }
+ svg.setAttribute('viewBox',[box.x,box.y,box.width,box.height*f].join(' '));
+}
+
+
+// The diagrams are embedded unchanged by build.py. Attach values only to
+// the signal which supplied them on this particular instruction.
+function detail(m,t,b,a){
+ const host=$('viewport');
+ host.innerHTML=data.svgs[stage];
+ const svg=host.querySelector('svg'),live=m.live[stage];
+ svg.removeAttribute('width');svg.removeAttribute('height');
+ const port={'Read A':'valA','Read B':'valB','Write E':'dstE','Write M':'dstM','M wins on match':'conflict'};
+ const labels=new Map();
+ for(const el of svg.querySelectorAll('g text,g rect,g polygon,g path,g circle')){
+  let id=el.parentElement.id;
+  const txt=el.textContent,next=el.nextElementSibling?.id,prev=el.previousElementSibling?.id;
+  if(el.localName==='text'){
+   if(port[txt])id=port[txt];
+   else if(next&&(/-in\d|-select$/.test(next)||['cc-enable','cond-fun','need-regids','need-valC','read-enable'].includes(next)))id=next;
+   else if(!id)id=prev||next;
+   if(stage===0&&txt==='pc')id=prev==='pc'?'pc':'pc-to-increment';
+   if(stage===3)id=({'mem_write(icode)':'write-enable','mem_read(icode)':'read-enable','imem_error':'imem-error','instr_valid':'instr-valid','icode':'status-icode','valM':'valM','Stat':'status-output'})[txt]||id;
+   if(stage===4&&/^(val|dst)[EM]$/.test(txt))id=txt;
+   labels.set(id,el);
+  }
+  if(el.localName==='circle')id=el.previousElementSibling.id;
+  const on=live.has(id),col=on?blue:inactive;
+  if(el.hasAttribute('stroke'))el.setAttribute('stroke',col);
+  if(el.localName==='text'){
+   el.setAttribute('fill',on?blue:'#909aa5');
+   if(on)el.setAttribute('font-weight',700);
+  }else if(el.getAttribute('fill')!=='#fff'&&el.localName!=='path')el.setAttribute('fill',col);
+  if(on&&el.localName==='path')el.setAttribute('stroke-width',4.2);
+  el.dataset.on=+on;
+ }
+ // Scope imported names (in particular pc and status) to the diagram.
+ for(const node of svg.querySelectorAll('[id]'))node.id='seq-'+node.id;
+ svg.setAttribute('aria-labelledby','seq-name seq-description');
+ const label=(id,value)=>{
+   const el=labels.get(id);
+   if(el)el.textContent=value;
+ };
+ const show=(x,y,s,size=26,anchor='middle',color=blue)=>{
+   const el=document.createElementNS(svg.namespaceURI,'text');
+   for(const [k,v] of Object.entries({x,y,'text-anchor':anchor,fill:color,'font-size':size,'font-weight':700}))
+      el.setAttribute(k,v);
+   el.textContent=s;el.classList.add('value');svg.append(el);
+ };
+ const enabled=(id,v)=>label(id,labels.get(id).textContent+' = '+v);
+ if(stage===0){
+  show(151,641,addr(b.pc));
+  label('byte0','B0 '+hex(t.i*16+t.f,2));
+  enabled('icode',hex(t.i));enabled('ifun',hex(t.f));
+  if(!m.halt){
+   enabled('need-regids',+('a'in t));enabled('need-valC',+('C'in t));
+   show(1070,639,addr(t.P),29);
+   if('a'in t)label('rA-rB','rA:'+hex(t.a)+'  rB:'+hex(t.b));
+   if('C'in t)show(1054,494,t.i===8||t.i===7?addr(t.C):t.C,29);
+  }
+ }else if(stage===1){
+  svg.setAttribute('viewBox','0 0 944 614');
+  for(const [p,y,id] of [['A',192,m.srcA],['B',422,m.srcB]]){
+   const group=svg.querySelector('#seq-val'+p);
+   group.querySelector('path').setAttribute('d','M675 '+y+'H910');
+   group.querySelector('polygon').setAttribute('transform','translate(112 0)');
+   labels.get('val'+p).setAttribute('x',797);
+   if(id!==15){
+    show(375,y+37,reg(id));
+    show(797,y+37,t[p],25);
+   }
+  }
+ }else if(stage===2){
+  if('E'in t){
+   // Leave enough wire length for the last 48-bit partial sum.
+   svg.querySelector('#seq-aluB path').setAttribute('d','M266 224H463V308H513');
+   svg.querySelector('#seq-aluA path').setAttribute('d','M266 472H495V392H513');
+   show(364,260,m.B,23);show(380,508,m.A,24);
+   show(825,387,t.E,27);
+   label('alufun','alufun = '+['ADD','SUB','AND','XOR'][m.fun]);
+   label('alufun-mux-select','icode == IOPQ  →  '+Number(m.op));
+   if(m.op){
+    label('alufun-mux-in0','ifun '+hex(t.f));
+    label('cc-data','new_CC');
+    show(614,532,'ZF '+a.cc[0]+'  SF '+a.cc[1]+'  OF '+a.cc[2],23,'start');
+   }
+   label('cc-enable','set_cc = '+Number(m.op));
+  }
+  if('cnd'in t){
+   enabled('cond-fun',hex(t.f));
+   show(925,638,t.cnd,28);
+   if(t.f!==0)show(709,634,'ZF '+b.cc[0],22);
+  }
+ }else if(stage===3&&!m.halt){
+  label('read-enable','mem_read = '+Number(m.read));
+  label('write-enable','mem_write = '+Number(m.write));
+  if(m.access){
+   show(385,217,m.address);
+   if(m.read)show(915,211,t.M,28);
+   if(m.write)show(385,475,addr(m.datum));
+   show(1082,430,statusText[a.stat],24);
+  }
+ }else if(stage===4){
+  if(m.dstE!==15){
+   show(406,134,reg(m.dstE));
+   show(382,293,t.E,25);
+  }
+  if(m.dstM!==15){
+   show(406,507,reg(m.dstM));
+   show(382,365,t.M,25);
+  }
+ }else if(stage===5&&!m.halt){
+  show(375,251,addr(t.next),29);
+  show(708,251,addr(b.pc),26);
+  label('pc-mux-select',m.branch?'selPC('+hex(t.i)+', Cnd='+t.cnd+')':'selPC(icode='+hex(t.i)+')');
+  show(54,169+m.psel*74,addr(t.next),23);
+ }
+}
+
+const rows=listing.filter(([,line])=>!/^\.(pos|align)\b/.test(line));
+$('listing').innerHTML=rows.map(([p,v,k])=>'<div class="line '+k+'" data-addr="'+p+'"><span class="addr">'+(k==='label'&&v!=='stack:'?'':addr(p))+'</span>'+safe(v)+'</div>').join('');
+$('stages').innerHTML='<button id="exit" data-select="-1" title="返回总览 (Esc)">← 总览</button>'+
+ stages.map((v,i)=>'<button data-select="'+i+'" title="'+v+' ('+(i+1)+')">'+v+'</button>').join('');
+$('stages').onclick=e=>{
+ const btn=e.target.closest('button');
+ if(btn)selectStage(Number(btn.dataset.select));
+};
+function selectStage(n){stage=n;draw()}
+function draw(){
+ const t=steps[index],b=states[index],a=states[index+1],m=inspectStep(t);
+ $('progress').innerHTML='<b>'+String(index+1).padStart(2,'0')+'</b> / '+steps.length;
+ $('prev').disabled=index===0;
+ $('next').disabled=index===steps.length-1;
+ for(const row of $('listing').children){
+   const p=Number(row.dataset.addr);
+   row.classList.toggle('current',p===b.pc&&row.classList.contains('ins'));
+   row.classList.toggle('access',m.read&&p===Number(m.address)&&row.textContent.includes('.quad'));
+ }
+ const cur=$('listing').querySelector('.current');
+ if(cur&&$('listing').scrollHeight>$('listing').clientHeight+1){
+   const box=cur.getBoundingClientRect(),list=$('listing').getBoundingClientRect();
+   if(box.y<list.y||box.bottom>list.bottom)$('listing').scrollTop+=box.y-list.y-list.height/2;
+ }
+ $('regs').innerHTML=Array.from({length:16},(_,j)=>{
+   const changed=b.regs[j]!==a.regs[j],val=j===15?'–':a.regs[j];
+   return '<div class="reg'+(changed?' changed':'')+'"><span>'+hex(j)+'</span><code>'+reg(j)+'</code><output>'+val+'</output></div>'
+ }).join('');
+ $('cc').innerHTML=['ZF','SF','OF'].map((s,k)=>'<span class="'+(a.cc[k]!==b.cc[k]?'changed':'')+'">'+s+' <b>'+a.cc[k]+'</b></span>').join('');
+ $('pc').textContent=addr(a.pc);
+ $('pc').classList.toggle('changed',b.pc!==a.pc);
+ $('stat').textContent=statusText[a.stat];
+ $('stat').classList.toggle('changed',b.stat!==a.stat);
+ $('stages').hidden=stage<0;
+ for(const btn of $('stages').children)btn.setAttribute('aria-pressed',Number(btn.dataset.select)===stage);
+ if(stage===-1)$('viewport').innerHTML=overview(m,t);
+ else detail(m,t,b,a);
+ fitCircuit($('viewport').querySelector('svg'),stage===-1?1.3:[1.35,1.24,1.22,1.42,1.18,1.45][stage]);
+}
+function stop(){clearInterval(timer);timer=null}
+function step(dir){
+ stop();index=Math.max(0,Math.min(steps.length-1,index+dir));draw();
+}
+function toggle(){
+ if(timer)stop();
+ else if(index<steps.length-1)timer=setInterval(()=>{
+   index++;
+   if(index===steps.length-1)stop();
+   draw();
+ },1500);
+ draw();
+}
+function reset(){stop();index=0;selectStage(-1)}
+function fullscreen(){
+ const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+ p.catch(()=>{$('full').title='请按 F11 进入全屏'});
+}
+document.onfullscreenchange=()=>{
+ const label=document.fullscreenElement?'退出全屏':'全屏';
+ $('full').title=label+' (F)';
+ $('full').setAttribute('aria-label',label);
+ $('full').querySelector('path').setAttribute('d',document.fullscreenElement?
+ 'M9 3v6H3m12-6v6h6M3 15h6v6m6 0v-6h6':'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6');
+};
+$('reset').onclick=reset;
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+$('full').onclick=fullscreen;
+$('viewport').addEventListener('click',e=>{
+ const g=e.target.closest('[data-stage]');
+ if(g)selectStage(Number(g.dataset.stage));
+});
+document.addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.altKey||e.metaKey)return;
+ const key=e.key;
+ if(key==='Enter'&&e.target.closest('button'))return;
+ if(key==='ArrowLeft'||key==='ArrowRight')step(key==='ArrowLeft'?-1:1);
+ else if(key==='ArrowUp'||key==='ArrowDown')selectStage(stage===-1?(key==='ArrowUp'?5:0):(stage+(key==='ArrowUp'?5:1))%6);
+ else if(key===' '){if(!e.repeat)toggle()}
+ else if(key==='0'||key==='Escape')selectStage(-1);
+ else if(/^[1-6]$/.test(key))selectStage(Number(key)-1);
+ else if(key==='Enter')selectStage(Number(e.target.closest('[data-stage]')?.dataset.stage??Math.max(0,stage)));
+ else if(key.toLowerCase()==='r')reset();
+ else if(key.toLowerCase()==='f')fullscreen();
+ else return;
+ e.preventDefault();
+});
+window.addEventListener('resize',draw);
+draw();
+</script></html>
